@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PILL_BUTTON, ROW_ICON_BUTTON, SECTION_TITLE } from "@/components/admin/control-classes";
 import { Field } from "@/components/admin/field";
 import { Icon } from "@/components/foothill/icons";
+import { useConfirm } from "@/components/providers/confirm-dialog";
 import { inlineCountName, INLINE_ID, type ClientField, type FormValues } from "@/lib/admin/form";
 
 
@@ -56,6 +57,7 @@ export function InlineEditor({
     list.map((row, index) => ({ key: `existing-${row.__id ?? index}`, row }));
   const [rows, setRows] = useState(() => fromServer(initial));
   const [nextKey, setNextKey] = useState(0);
+  const confirm = useConfirm();
 
   /*
    * Take the server's rows whenever a save brings new ones.
@@ -87,6 +89,46 @@ export function InlineEditor({
     setRows(next);
   };
 
+  /*
+   * The inputs are uncontrolled, so what was typed lives in the DOM and not in
+   * `rows`; "blank" and the preview are read from the row's own controls.
+   * That read happens before the dialog opens, and state is only touched after
+   * it resolves, by key because the index may have moved meanwhile.
+   */
+  const removeRow = async (button: HTMLElement, key: string, row: InlineRow) => {
+    const box = button.closest("[data-inline-row]");
+    const controls = Array.from(
+      box?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea") ?? [],
+    ).filter((control) => control.name && !control.name.endsWith(`:${INLINE_ID}`));
+    const texts = controls
+      .filter((control) => {
+        const type = control instanceof HTMLInputElement ? control.type : "text";
+        return type !== "checkbox" && type !== "file" && type !== "radio";
+      })
+      .map((control) => control.value.trim())
+      .filter((value) => value !== "" && value !== "[]" && value !== "{}");
+    const touched = controls.some(
+      (control) =>
+        control instanceof HTMLInputElement &&
+        ((control.type === "checkbox" && control.checked) || (control.type === "file" && !!control.files?.length)),
+    );
+
+    if (row.__id === null && texts.length === 0 && !touched) {
+      setRows((current) => current.filter((entry) => entry.key !== key));
+      return;
+    }
+
+    const ok = await confirm({
+      title: `Remove this ${inline.itemLabel}?`,
+      message:
+        "It is removed when you press Save, and stored rows are deleted then. Nothing is deleted until you save.",
+      label: "Remove",
+      variant: "danger",
+      detail: texts[0],
+    });
+    if (ok) setRows((current) => current.filter((entry) => entry.key !== key));
+  };
+
   return (
     <fieldset className="min-w-0">
       <legend className={`${SECTION_TITLE} mb-3`}>{inline.title}</legend>
@@ -98,7 +140,7 @@ export function InlineEditor({
           site does, rather than sitting in a box of its own. */}
       <div className="border-b border-zinc-800">
         {rows.map(({ key, row }, index) => (
-          <div key={key} className="border-t border-zinc-800 pt-3">
+          <div key={key} data-inline-row className="border-t border-zinc-800 pt-3">
             <div className="flex items-center gap-2">
               <span className="text-[13px] font-medium text-zinc-400 tabular-nums">
                 {inline.itemLabel.charAt(0).toUpperCase() + inline.itemLabel.slice(1)} {index + 1}
@@ -128,7 +170,7 @@ export function InlineEditor({
                 )}
                 <button
                   type="button"
-                  onClick={() => setRows(rows.filter((_, position) => position !== index))}
+                  onClick={(event) => removeRow(event.currentTarget, key, row)}
                   className={ROW_ICON_BUTTON}
                   aria-label={`Remove ${inline.itemLabel} ${index + 1}`}
                 >

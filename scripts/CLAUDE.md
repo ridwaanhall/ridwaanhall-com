@@ -10,6 +10,7 @@ them before a release.
 
 ```bash
 npm test                                               # the unit suite, offline
+node scripts/check-form-reset.mjs                      # React does not reset an admin form after a save (offline, own browser page, no dev server)
 npm run build && node scripts/check-css-sources.mjs   # no stray utilities
 node scripts/check-class-collisions.mjs                # (after a build) no public class is also a utility
 node scripts/check-headers.mjs                         # every security header, every origin

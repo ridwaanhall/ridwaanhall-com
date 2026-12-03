@@ -7,6 +7,7 @@ import { useActionState, useEffect, useRef, useTransition } from "react";
 
 import { Field } from "@/components/admin/field";
 import { InlineEditor, type ClientInline, type InlineRow } from "@/components/admin/inline-editor";
+import { useActionSubmit } from "@/components/admin/use-action-submit";
 import { useConfirm } from "@/components/providers/confirm-dialog";
 import { deleteRecord, saveRecord, type SaveResult } from "@/lib/actions/admin";
 import type { ClientFieldset, FormValues } from "@/lib/admin/form";
@@ -20,7 +21,10 @@ import { ERROR_NOTE, PRIMARY_BUTTON, QUIET_BUTTON, SAVE_BAR, SECTION_TITLE } fro
  * A real `<form action={…}>` bound to a server action, so it posts and saves
  * with JavaScript unavailable -- the same property the comment forms have and
  * for the same reason. What JavaScript adds is the toast, the pending state and
- * the field-level errors staying put without a reload.
+ * the field-level errors staying put without a reload -- and `onSubmit`, which
+ * dispatches the action itself so React does not reset the form afterwards
+ * (see `useActionSubmit`: a reset put every controlled select back to its first
+ * option, and the next save posted that).
  *
  * **The wording is the server's.** `saveRecord` returns "Saved." / "Created." /
  * "Deleted." and this hands them straight to `notify()`. Putting the strings in
@@ -132,6 +136,7 @@ export function RecordForm({
     saveRecord.bind(null, modelKey, id),
     null,
   );
+  const onSubmit = useActionSubmit(action);
   const [deleting, startDelete] = useTransition();
   const confirm = useConfirm();
   const router = useRouter();
@@ -221,7 +226,7 @@ export function RecordForm({
   );
 
   return (
-    <form action={action} className="space-y-12">
+    <form action={action} onSubmit={onSubmit} className="space-y-12">
       {shape === "editor" ? (
         /*
           `items-start` so the details column is only as tall as its contents --

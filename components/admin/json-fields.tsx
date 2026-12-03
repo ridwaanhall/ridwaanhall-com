@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { CONTROL, PILL_BUTTON, ROW_ICON_BUTTON } from "@/components/admin/control-classes";
 import { Icon } from "@/components/foothill/icons";
+import { useConfirm } from "@/components/providers/confirm-dialog";
 import type { ClientField } from "@/lib/admin/form";
 
 /**
@@ -36,6 +37,7 @@ export function StringListEditor({
 }) {
   const [items, setItems] = useState<string[]>(value);
   const noun = field.itemLabel ?? "entry";
+  const confirm = useConfirm();
 
   const update = (index: number, next: string) =>
     setItems(items.map((item, position) => (position === index ? next : item)));
@@ -94,7 +96,19 @@ export function StringListEditor({
             </button>
             <button
               type="button"
-              onClick={() => setItems(items.filter((_, position) => position !== index))}
+              onClick={async () => {
+                if (item.trim() !== "") {
+                  const ok = await confirm({
+                    title: `Remove this ${noun}?`,
+                    message: "It is removed when you press Save.",
+                    label: "Remove",
+                    variant: "danger",
+                    detail: item,
+                  });
+                  if (!ok) return;
+                }
+                setItems((current) => current.filter((_, position) => position !== index));
+              }}
               className={ROW_ICON_BUTTON}
               aria-label={`Remove ${noun} ${index + 1}`}
             >
@@ -131,6 +145,7 @@ export function KeyValueEditor({
    * neighbour halfway through a rename.
    */
   const [pairs, setPairs] = useState<[string, string][]>(() => Object.entries(value));
+  const confirm = useConfirm();
 
   const update = (index: number, key: string, entry: string) =>
     setPairs(pairs.map((pair, position) => (position === index ? [key, entry] : pair)));
@@ -161,7 +176,19 @@ export function KeyValueEditor({
           />
           <button
             type="button"
-            onClick={() => setPairs(pairs.filter((_, position) => position !== index))}
+            onClick={async () => {
+              if (key.trim() !== "" || entry.trim() !== "") {
+                const ok = await confirm({
+                  title: "Remove this entry?",
+                  message: "It is removed when you press Save.",
+                  label: "Remove",
+                  variant: "danger",
+                  detail: key.trim() !== "" ? key : entry,
+                });
+                if (!ok) return;
+              }
+              setPairs((current) => current.filter((_, position) => position !== index));
+            }}
             className={`${ROW_ICON_BUTTON} mt-0.5`}
             aria-label={`Remove entry ${index + 1}`}
           >

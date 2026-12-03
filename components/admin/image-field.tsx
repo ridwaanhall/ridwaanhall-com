@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { BOXED_LABEL, CONTROL, INVALID } from "@/components/admin/control-classes";
+import { useConfirm } from "@/components/providers/confirm-dialog";
 import { altFieldName, clearFieldName, linkFieldName, type ClientField } from "@/lib/admin/form";
 import { IMAGE_TYPES } from "@/lib/storage/keys";
 import { cn } from "@/lib/utils/cn";
@@ -59,6 +60,7 @@ export function ImageField({
   alt: string;
 }) {
   const hydrated = useHydrated();
+  const confirm = useConfirm();
   const [mode, setMode] = useState<Mode>("upload");
 
   // Unhydrated, neither is inactive: both are on screen and both may post.
@@ -87,6 +89,21 @@ export function ImageField({
                   type="checkbox"
                   name={clearFieldName(name)}
                   className="admin-check admin-check-sm"
+                  onClick={async (event) => {
+                    const box = event.currentTarget;
+                    // Already toggled by the time click fires: checked means ticking.
+                    if (!box.checked) return;
+                    // Hold it unticked until answered; still a real input that posts.
+                    event.preventDefault();
+                    const ok = await confirm({
+                      title: "Remove this image?",
+                      message:
+                        "The image is removed from this record when you press Save. The file is only deleted if nothing else uses it.",
+                      label: "Remove",
+                      variant: "danger",
+                    });
+                    if (ok) box.checked = true;
+                  }}
                 />
                 Remove this image
               </label>

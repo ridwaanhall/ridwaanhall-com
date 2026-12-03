@@ -97,6 +97,20 @@ export function AccessMatrix({
   );
 
   /*
+   * Adopt the server's data when it changes, the way `InlineEditor` does: state
+   * is seeded once, so a matrix revisited after another session edited this
+   * account would show -- and save -- the old grants. Compared during render
+   * rather than in an effect, so there is no frame of stale boxes.
+   */
+  const signature = JSON.stringify([initialSuperuser, rows]);
+  const [seen, setSeen] = useState(signature);
+  if (seen !== signature) {
+    setSeen(signature);
+    setSuperuser(initialSuperuser);
+    setGrants(Object.fromEntries(rows.map((row) => [row.key, row.grant])));
+  }
+
+  /*
    * Announce each result once. `useActionState` hands back the same object
    * until the next submission, so an effect keyed on it alone fires again on
    * every unrelated re-render -- the ref records what has already been spoken.

@@ -98,6 +98,21 @@ export function Guestbook({
     run(message.id, () => deleteMessage(message.id));
   };
 
+  const pin = async (message: ThreadMessage) => {
+    const pinning = !message.isPinned;
+    const accepted = await confirm({
+      title: pinning ? "Pin this message?" : "Unpin this message?",
+      message: pinning
+        ? "It shows above every other thread, for everyone."
+        : "It returns to its place by date, for everyone.",
+      label: pinning ? "Pin" : "Unpin",
+      variant: "neutral",
+      detail: message.message,
+    });
+    if (!accepted) return;
+    run(message.id, () => togglePin(message.id));
+  };
+
   const roots = order === "new" ? [...thread.roots].reverse() : thread.roots;
   const pinned = roots.filter((message) => message.isPinned);
   const rest = roots.filter((message) => !message.isPinned);
@@ -154,7 +169,7 @@ export function Guestbook({
             </button>
           )}
           {viewer.canPin && !small && (
-            <button type="button" disabled={busy === message.id} onClick={() => run(message.id, () => togglePin(message.id))}>
+            <button type="button" disabled={busy === message.id} onClick={() => pin(message)}>
               <Icon name="pin" size={13} />
               {message.isPinned ? "Unpin" : "Pin"}
             </button>

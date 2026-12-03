@@ -312,6 +312,19 @@ should write twice.
   the write happen; a harness that waits for "Saved." must change something
   first. `scripts/check-admin-noop-save.mjs` saves every form untouched and
   diffs the record, its inlines, its join rows and every image description.
+- **React resets a `<form action={fn}>` after the action, and a controlled
+  control resets to the wrong thing.** A controlled `<select>` goes back to its
+  first option and a controlled checkbox to its mount state, with nothing to
+  re-sync them, so the first Save looked right and the *second* posted the
+  first organization in the list and a blank employment, arrangement and
+  location -- an experience changed on an
+  untouched save, after `unchanged.ts` had supposedly fixed that. The access
+  matrix could re-grant a removed grant the same way. **Every admin
+  `<form action={fn}>` also takes `onSubmit={useActionSubmit(fn)}`**
+  (`components/admin/use-action-submit.ts`), which keeps the pre-hydration post
+  and dispatches the action itself so nothing is reset. `form-reset.test.ts`
+  fails on one that does not; `check-form-reset.mjs` proves the mechanism
+  offline, and `check-admin-noop-save.mjs` now presses Save twice.
 - **The datetime control is Jakarta time on both sides**, drawn by
   `toAdminLocalInput` and read back by `fromAdminLocalInput`. "Local" meant the
   server's zone while rendering and parsing and the reader's while hydrating,

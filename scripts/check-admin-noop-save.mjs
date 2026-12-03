@@ -10,8 +10,8 @@
  *
  * For each screen with a form, one existing row is opened, its record, every
  * inline row under it, every join row it owns and every image description is
- * read straight from the database, Save is pressed, and the same reads are
- * repeated once the server says it committed. Join-table ids are ignored: the
+ * read straight from the database, Save is pressed twice, and the same reads are
+ * repeated after each once the server says it committed. Join-table ids are ignored: the
  * many-to-many write replaces its pairs by design, and a pair is what it means.
  *
  * Whatever did move is put back in the `finally`, column by column from the
@@ -196,8 +196,26 @@ try {
 
     const after = await snapshot(model, id);
     const diff = differences(before, after);
+
+    // Press Save again on the same page, still untouched. React used to reset
+    // the form after the first save -- controlled selects back to their first
+    // option -- and only the SECOND save posted the damage, so one press never
+    // saw it. The first notice is still on screen, so wait for the pending
+    // state to pass and a fresh result rather than matching the old one.
+    await save.click();
+    await page.waitForFunction(
+      () => !/Saving/.test(document.body.innerText) && /Saved\.|No changes to save\./.test(document.body.innerText),
+      null,
+      { timeout: 20000 },
+    );
+    await page.waitForTimeout(500);
+    const again = await snapshot(model, id);
+    for (const line of differences(before, again)) {
+      if (!diff.includes(line)) diff.push(`(second save) ${line}`);
+    }
+
     if (diff.length === 0 && /Saved|No changes/.test(said ?? "")) {
-      console.log(`  ok    ${key}  (${said})`);
+      console.log(`  ok    ${key}  (${said}, twice)`);
     } else {
       failures.push(key);
       console.log(`  FAIL  ${key}  (${said})`);

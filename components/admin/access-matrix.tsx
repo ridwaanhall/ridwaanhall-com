@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 
+import { useActionSubmit } from "@/components/admin/use-action-submit";
 import { saveAccess, type AccessResult } from "@/lib/actions/access";
 import { ADMIN_ACTIONS, withImpliedView, type AdminAction, type Grant } from "@/lib/auth/permissions";
 import { ACCESS_PRESETS, grantsForPreset, type AccessPreset } from "@/lib/auth/presets";
@@ -87,6 +88,7 @@ export function AccessMatrix({
     saveAccess.bind(null, accountId),
     null,
   );
+  const onSubmit = useActionSubmit(action);
   const router = useRouter();
 
   const [superuser, setSuperuser] = useState(initialSuperuser);
@@ -233,7 +235,7 @@ export function AccessMatrix({
   const granted = rows.filter((row) => (grants[row.key] ?? row.grant).view).length;
 
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} onSubmit={onSubmit} className="space-y-6">
       {/*
         The role, above the matrix and separated from it, because it is not a
         row in it: a superuser's answers do not come from these boxes at all.

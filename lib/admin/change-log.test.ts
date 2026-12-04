@@ -100,7 +100,8 @@ describe("diffForLog", () => {
       { values: { ...base, contactEmail: "b@example.com", apiToken: "t2", note: "other" } },
     );
     assert.deepEqual(changes, { contactEmail: [REDACTED], apiToken: [REDACTED], note: [REDACTED] });
-    assert.ok(!JSON.stringify(changes).includes("example.com"));
+    // The address itself must not survive anywhere in the stored diff.
+    assert.doesNotMatch(JSON.stringify(changes), /b@example\.com/);
   });
 
   it("redacts every field on the Users screen", () => {

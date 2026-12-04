@@ -1051,3 +1051,16 @@ body:has(.fh-site) {
   .fh-site .facts-line { display: block; margin: 0; padding: 12px 0; border-top: 1px solid var(--fh-line); border-bottom: 1px solid var(--fh-line); font-family: var(--fh-mono); font-size: 13px; line-height: 1.5; color: var(--fh-mute); }
   .fh-site .facts-line .skb { height: 14px; margin-block: 3px; }
 }
+
+/* Post tables: cells wrap only at word boundaries (the earlier `anywhere` let the
+   column's minimum collapse to a letter), and a table wider than the column
+   scrolls inside itself rather than squeezing its columns. */
+.fh-site .article td, .fh-site .article th { overflow-wrap: break-word; word-break: normal; }
+.fh-site .article table { display: block; overflow-x: auto; width: max-content; min-width: 100%; max-width: 100%; }
+.fh-site .article pre, .fh-site .article pre code { overflow-wrap: normal; word-break: normal; }
+
+/* A long status label wraps inside its own chip on a phone instead of
+   stretching the title row. The label is the row's; only its size changes. */
+@media (max-width: 639px) {
+  .fh-site .b-t .tag, .fh-site .row-meta .tag { height: auto; min-height: 22px; max-width: 100%; padding-block: 2px; font-size: 11px; line-height: 1.25; white-space: normal; }
+}

@@ -5,7 +5,7 @@ import { itemImage } from "@/lib/og/item";
 /**
  * Share image for one entry, from the cached `getProjects` read the page uses (so a
  * draft has none): its cover if it has one, else the text card. Unknown slug:
- * the generic card. `twitter-image.tsx` beside it is the same, because
+ * the generic card. `twitter-image.tsx` beside it re-exports this, because
  * the docs do not say an opengraph-image file also sets twitter:image.
  */
 export const alt = "Ridwan Halim";

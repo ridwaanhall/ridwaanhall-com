@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { grantableEntries, withImpliedView, type Grant } from "@/lib/auth/permissions";
+import { grantFromRow, grantRowSelect } from "@/lib/auth/grants";
 import { getStaffUser } from "@/lib/auth/staff";
 import { accessVersion, isCurrentVersion, postedVersion, STALE_ACCESS } from "@/lib/admin/record-version";
 import { ADMIN_ENTRIES } from "@/lib/admin/registry";
@@ -129,13 +130,7 @@ export async function saveAccess(
     if (!target) return "missing";
 
     const current = await tx
-      .select({
-        key: adminAccess.modelKey,
-        view: adminAccess.canView,
-        add: adminAccess.canAdd,
-        change: adminAccess.canChange,
-        delete: adminAccess.canDelete,
-      })
+      .select(grantRowSelect)
       .from(adminAccess)
       .where(eq(adminAccess.accountId, accountId));
     if (!isCurrentVersion(drawnFrom, accessVersion(target.isSuperuser, current))) return "stale";
@@ -146,7 +141,7 @@ export async function saveAccess(
      * nothing is not logged, the same rule an untouched record save follows.
      */
     const beforeGrants = Object.fromEntries(
-      current.map((row) => [row.key, { view: row.view, add: row.add, change: row.change, delete: row.delete }]),
+      current.map((row) => [row.key, grantFromRow(row)]),
     );
     const logged: LoggedChanges = diffAccessForLog(
       { isSuperuser: target.isSuperuser, grants: beforeGrants },

@@ -310,7 +310,7 @@ export function Logo({ src, name, size }: { src?: string | null; name: string; s
   const box = size ? { width: size, height: size } : undefined;
   if (!src)
     return (
-      <span className="logo mono-tile" style={size ? { ...box, fontSize: size / 3 } : undefined} aria-hidden="true">
+      <span className="logo mono-tile" style={size ? { ...box, fontSize: Math.max(12, size / 3) } : undefined} aria-hidden="true">
         {initials(name)}
       </span>
     );

@@ -3,9 +3,10 @@
 import { TableKit } from "@tiptap/extension-table";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import { cn } from "@/lib/utils/cn";
+import { useHydrated } from "@/lib/utils/use-hydrated";
 
 /**
  * The blog body and the project description, as rich text.
@@ -30,9 +31,6 @@ const TOOLBAR_BUTTON =
 
 const ACTIVE = "bg-zinc-900 text-zinc-100";
 
-/** Never changes after hydration, so there is nothing to subscribe to. */
-const subscribeNever = () => () => {};
-
 export function RichTextEditor({
   name,
   value,
@@ -56,11 +54,7 @@ export function RichTextEditor({
    * pattern `components/layout/theme-toggle.tsx` already uses here and which
    * React 19 flags for triggering a cascading render.
    */
-  const mounted = useSyncExternalStore(
-    subscribeNever,
-    () => true,
-    () => false,
-  );
+  const mounted = useHydrated();
 
   const editor = useEditor({
     extensions: [

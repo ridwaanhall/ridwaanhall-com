@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { ADMIN_ENTRIES } from "@/lib/admin/registry";
-import { grantableEntries } from "@/lib/auth/permissions";
+import { grantableEntries, type Grant } from "@/lib/auth/permissions";
 import {
   DEFAULT_STAFF_PRESET,
   grantsForPreset,
@@ -22,6 +22,25 @@ import { isUuid } from "@/lib/utils/uuid";
  * database, and it is the only place a grant row is written outside the Access
  * screen's own action.
  */
+
+/**
+ * One stored grant row as every reader selects it: the screen's key and its
+ * four answers. One object, so the gate (`staff.ts`), the Access page and its
+ * save read the same shape -- the save compares `accessVersion` of what it
+ * reads against what the page drew, so the two must never drift apart.
+ */
+export const grantRowSelect = {
+  key: adminAccess.modelKey,
+  view: adminAccess.canView,
+  add: adminAccess.canAdd,
+  change: adminAccess.canChange,
+  delete: adminAccess.canDelete,
+};
+
+/** A selected row's four answers, without its key. */
+export function grantFromRow(row: Grant): Grant {
+  return { view: row.view, add: row.add, change: row.change, delete: row.delete };
+}
 
 /** Screens a preset may name. Anything else is not a grant this can express. */
 const GRANTABLE_KEYS = new Set(grantableEntries(ADMIN_ENTRIES).map((entry) => entry.key));

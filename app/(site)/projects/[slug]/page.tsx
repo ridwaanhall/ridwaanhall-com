@@ -69,7 +69,10 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     .slice(0, 3);
   const usedBy = (name: string) => views.filter((entry) => entry.stack.includes(name)).length;
   const linked = Boolean(project.demo_url || project.github_url);
-  const story = outlineHtml(sanitizeRichText(project.description_html)).headings.filter((entry) => entry.level === 2);
+  // Bodies are written with h3 sections as often as h2, so the outline uses the top level the body actually has.
+  const outline = outlineHtml(sanitizeRichText(project.description_html)).headings;
+  const level = outline.some((entry) => entry.level === 2) ? 2 : 3;
+  const story = outline.filter((entry) => entry.level === level);
   const toc = [...story.map(({ id, label }) => ({ id, label })), ...(project.features.length > 0 ? [{ id: "pd-features", label: "What it does" }] : [])];
   const timeline = view.started && view.updated && view.updated !== view.started ? `${view.started} \u2192 ${view.updated}` : view.started || view.updated;
   const stack = project.tech_stack.length > 0;
@@ -103,7 +106,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         )}
 
         <section className="wrap pd-facts-wrap">
-          <dl className="pd-facts" data-n={String(2 + (timeline ? 1 : 0) + (stack ? 1 : 0))}>
+          <dl className="pd-facts" data-n={String(1 + (view.kind ? 1 : 0) + (timeline ? 1 : 0) + (stack ? 1 : 0))}>
             <div>
               <dt>Status</dt>
               <dd>
@@ -113,10 +116,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 </span>
               </dd>
             </div>
-            <div>
-              <dt>Kind</dt>
-              <dd>{view.kind}</dd>
-            </div>
+            {view.kind && (
+              <div>
+                <dt>Kind</dt>
+                <dd>{view.kind}</dd>
+              </div>
+            )}
             {timeline && (
               <div>
                 <dt>Timeline</dt>
@@ -124,7 +129,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               </div>
             )}
             {stack && (
-              <div>
+              <div className="pd-stack">
                 <dt>Built with</dt>
                 <dd>
                   <span className="sk-list">
@@ -147,7 +152,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           </dl>
         </section>
 
-        <section className="wrap pd-story">
+        <section className="wrap pd-story" data-toc={toc.length > 1 ? "" : undefined}>
           {toc.length > 1 && (
             <nav className="pd-toc" aria-label="On this page">
               <p className="pd-toc-h mono">On this page</p>
@@ -160,7 +165,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               </ol>
             </nav>
           )}
-          <div className="pd-main">
+          <div className="pd-main" data-lv={level}>
             <RichText html={project.description_html} className="article" outline />
             {project.features.length > 0 && (
               <section id="pd-features" className="pd-sec">

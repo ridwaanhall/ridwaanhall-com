@@ -131,7 +131,7 @@ export function AccountMenu({
 
 /** A provider's picture, or the initials on a grey disc when there is none. */
 export function Avatar({ name, src, size = 36 }: { name: string; src: string | null; size?: number }) {
-  const box = { width: size, height: size, fontSize: Math.round(size / 3) };
+  const box = { width: size, height: size, fontSize: Math.max(12, Math.round(size / 3)) };
   if (!src)
     return (
       <span className="av" style={box} aria-hidden="true">

@@ -4,31 +4,16 @@ import { Suspense } from "react";
 import { CopyButton } from "@/components/foothill/controls";
 import { EmailOff } from "@/components/foothill/email-off";
 import { FooterTwin, GiantWord, LlmsLink } from "@/components/foothill/footer-parts";
-import { Icon, type IconName } from "@/components/foothill/icons";
+import { Icon } from "@/components/foothill/icons";
 import { Button, Facts } from "@/components/foothill/ui";
 import type { AboutData } from "@/lib/data/about";
 import { GUESTBOOK_ENABLED } from "@/lib/nav";
 import { basedIn, hasOpenhire, socialLinks } from "@/lib/site/display";
+import { DONATE_ICON, SOCIAL_ICON } from "@/lib/site/link-icons";
 
 // The year the build ran, not the year the page is read in: reading the clock
 // inside a prerendered tree would make every page dynamic.
 const YEAR = Number(process.env.NEXT_PUBLIC_BUILD_YEAR) || 2026;
-
-const SOCIAL_ICON: Record<string, IconName> = {
-  GitHub: "github",
-  LinkedIn: "linkedin",
-  X: "xlogo",
-  Instagram: "instagram",
-  Medium: "medium",
-  RoneAI: "globe",
-};
-
-const DONATE_ICON: Record<string, IconName> = {
-  "GitHub Sponsors": "heart",
-  "Buy Me a Coffee": "coffee",
-  Sociabuzz: "gift",
-  Saweria: "gift",
-};
 
 const SITE_LINKS = [
   ["/openhire", "Open-hire"],

@@ -1,6 +1,6 @@
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
-const subscribeNever = () => () => {};
+import { useHydrated } from "@/lib/utils/use-hydrated";
 
 /**
  * Whether this component was mounted by hydration rather than by a client
@@ -11,12 +11,12 @@ const subscribeNever = () => () => {};
  * nothing would show it, hide it and show it again. A component mounted by a
  * client navigation has never been painted, and can enter freely.
  *
- * During hydration `useSyncExternalStore` answers with the server snapshot,
- * so the first render sees `false` exactly when it is hydrating; the state
- * keeps that first answer for the component's life.
+ * During hydration `useHydrated` answers with the server snapshot, so the
+ * first render sees `false` exactly when it is hydrating; the state keeps
+ * that first answer for the component's life.
  */
 export function useMountedByHydration(): boolean {
-  const client = useSyncExternalStore(subscribeNever, () => true, () => false);
+  const client = useHydrated();
   const [byHydration] = useState(!client);
   return byHydration;
 }

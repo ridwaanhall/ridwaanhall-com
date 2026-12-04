@@ -10,8 +10,11 @@ import {
   deleteSnapshot,
   diffAccessForLog,
   diffForLog,
+  isModeration,
   isRedacted,
   LONG_TEXT,
+  MODERATION_MODELS,
+  NO_DELETE_SNAPSHOT,
   REDACTED,
   REDACTED_MODELS,
 } from "./change-log";
@@ -19,6 +22,7 @@ import type { AdminFormModel, FormField } from "./form";
 import { changeRows } from "./history-view";
 import { formModelFor } from "./models";
 import { ADMIN_ENTRIES_BY_KEY } from "./registry";
+import { canDeleteComment } from "../data/comment-shapes";
 
 /*
  * A descriptor built here, because the rules are about field kinds and names
@@ -256,5 +260,43 @@ describe("changeRows", () => {
     const rows = changeRows("blog-post", { title: ["A", "B"] });
     const label = formModelFor("blog-post")!.fieldsets.flatMap((set) => set.fields).find((f) => f.name === "title")?.label;
     assert.equal(rows[0].label, label ?? "title");
+  });
+});
+
+describe("public-site moderation", () => {
+  // Asked exactly as `deleteCommentIn` asks it: the action's own check, then
+  // the same check with the capability withdrawn.
+  const moderated = (
+    comment: { userId: string; isDeleted: boolean },
+    viewer: { userId: string; moderate: boolean },
+  ) => isModeration(canDeleteComment(comment, viewer), canDeleteComment(comment, { ...viewer, moderate: false }));
+
+  const theirs = { userId: "reader", isDeleted: false };
+  const mine = { userId: "staff", isDeleted: false };
+
+  it("logs a moderator deleting someone else's comment", () => {
+    assert.equal(moderated(theirs, { userId: "staff", moderate: true }), true);
+  });
+
+  it("does not log anyone deleting their own, moderator or not", () => {
+    assert.equal(moderated(mine, { userId: "staff", moderate: true }), false);
+    assert.equal(moderated(theirs, { userId: "reader", moderate: false }), false);
+  });
+
+  it("does not log what was refused, or a comment already gone", () => {
+    assert.equal(moderated(theirs, { userId: "other", moderate: false }), false);
+    assert.equal(moderated({ ...theirs, isDeleted: true }, { userId: "staff", moderate: true }), false);
+  });
+
+  it("logs against real registry keys whose deletes keep no snapshot", () => {
+    for (const key of Object.values(MODERATION_MODELS)) {
+      assert.ok(ADMIN_ENTRIES_BY_KEY.has(key), `${key} is a registry key`);
+      assert.ok(NO_DELETE_SNAPSHOT.has(key), `${key} keeps no delete snapshot`);
+    }
+  });
+
+  it("labels a pin from the Messages screen's own field", () => {
+    const [row] = changeRows(MODERATION_MODELS.message, { isPinned: [false, true] });
+    assert.deepEqual(row, { label: "Pinned", before: "No", after: "Yes" });
   });
 });

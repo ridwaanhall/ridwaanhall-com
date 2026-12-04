@@ -14,10 +14,14 @@ export type ChangeAction = "add" | "change" | "delete" | "access";
  * describes: a save that rolls back logs nothing, and a log insert that fails
  * fails the save. Kept here, apart from `change-log.ts`, so that module stays
  * pure and testable offline.
+ *
+ * The actor is only as much of an `AdminActor` as the row names, so the
+ * public-site moderation actions (`lib/actions/moderation.ts`) pass the
+ * reader's `UserProfile` straight in rather than building an admin actor.
  */
 export async function recordChange(
   tx: Executor,
-  actor: AdminActor,
+  actor: Pick<AdminActor, "id" | "username" | "fullName">,
   entry: { modelKey: string; recordId: string | null; action: ChangeAction; changes: LoggedChanges },
 ): Promise<void> {
   await tx.insert(adminChange).values({

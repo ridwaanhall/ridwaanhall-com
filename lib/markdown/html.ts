@@ -10,31 +10,7 @@
  * Pure, so `npm test` covers it without a database.
  */
 
-const ENTITIES: Record<string, string> = {
-  "&nbsp;": " ",
-  "&amp;": "&",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&quot;": '"',
-  "&#39;": "'",
-  "&#x27;": "'",
-};
-
-const decode = (text: string) => text.replace(/&(nbsp|amp|lt|gt|quot|#39|#x27);/g, (entity) => ENTITIES[entity] ?? entity);
-
-/*
- * Repeated until nothing changes: a tag with another tag inside its text can
- * survive one pass. A loop to a fixed point is complete by construction.
- */
-function stripTags(html: string): string {
-  let previous: string;
-  let current = html;
-  do {
-    previous = current;
-    current = current.replace(/<[^>]*>/g, "");
-  } while (current !== previous);
-  return current;
-}
+import { decodeEntities as decode, stripTags } from "@/lib/utils/html-text";
 
 const inline = (html: string) => stripTags(html).replace(/\s+/g, " ").trim();
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 /**
  * An anchored panel: a dropdown's list, a date field's calendar, the collapsed
@@ -196,25 +196,4 @@ export function useOutsidePointer(
   }, [active, onOutside, ...within]);
 }
 
-/** Never changes after hydration, so there is nothing to subscribe to. */
-const subscribeNever = () => () => {};
-
-/**
- * `true` once the component has hydrated.
- *
- * Every enhanced control needs this, and none of them may ask `typeof window`
- * instead: that answers differently on the server and on the first client
- * render, which is precisely a hydration mismatch.
- *
- * `useSyncExternalStore` with a server snapshot of `false` and a client
- * snapshot of `true` is the same pattern `rich-text-editor.tsx` and
- * `theme-toggle.tsx` already use here, and for the same reason: a `setState` in
- * an effect does the job but costs a cascading render, which React 19 flags.
- */
-export function useHydrated(): boolean {
-  return useSyncExternalStore(
-    subscribeNever,
-    () => true,
-    () => false,
-  );
-}
+export { useHydrated } from "@/lib/utils/use-hydrated";

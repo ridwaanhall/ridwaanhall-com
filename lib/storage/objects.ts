@@ -1,5 +1,7 @@
 import "server-only";
 
+import { quote } from "./media";
+
 /**
  * Supabase Storage, over its own object REST API.
  *
@@ -55,15 +57,6 @@ export function storageConfigured(): boolean {
 
 function authHeaders(): Record<string, string> {
   return { Authorization: `Bearer ${SERVICE_ROLE_KEY}`, apikey: SERVICE_ROLE_KEY };
-}
-
-/** Python's `urllib.parse.quote(s, safe="/")`, as `mediaUrl` already does it. */
-function quote(value: string): string {
-  return value.replace(/[^A-Za-z0-9_.\-~/]/g, (char) =>
-    Array.from(new TextEncoder().encode(char))
-      .map((byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`)
-      .join(""),
-  );
 }
 
 function objectUrl(key: string): string {

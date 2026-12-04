@@ -55,7 +55,7 @@ export function MarkdownChips({ path }: { path: string }) {
     <div className="page-md">
       <button
         type="button"
-        className="md-chip"
+        className="md-chip md-path"
         onClick={() => openMarkdown(file)}
         title="The same page as plain Markdown, for language models and anything that wants text"
       >

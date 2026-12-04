@@ -92,12 +92,6 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
                 </div>
               ))}
             </dl>
-            {contents.length >= 2 && (
-              <div className="bd-block">
-                <span className="mono mute">On this page</span>
-                <PostContents entries={contents} />
-              </div>
-            )}
             <div className="bd-block">
               <span className="mono mute">Share</span>
               <div className="bd-icons">
@@ -113,6 +107,12 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
                 </a>
               </div>
             </div>
+            {contents.length >= 2 && (
+              <div className="bd-block">
+                <span className="mono mute">On this page</span>
+                <PostContents entries={contents} />
+              </div>
+            )}
           </aside>
 
           <article className="bd-main">

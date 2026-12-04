@@ -21,17 +21,45 @@ export function PostContents({ entries, variant = "rail" }: { entries: Entry[]; 
   const [current, setCurrent] = useState(entries[0]?.id ?? "");
   const reduce = useReducedMotion();
 
+  const nav = useRef<HTMLElement>(null);
+
+  // The last heading whose top has reached 110px from the viewport top is the
+  // one being read; before any has, the first. Recomputed on every scroll
+  // frame, so a jump lands on the right entry.
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (seen) => seen.forEach((entry) => entry.isIntersecting && setCurrent(entry.target.id)),
-      { rootMargin: "-20% 0px -70% 0px" },
-    );
-    entries.forEach(({ id }) => {
-      const heading = document.getElementById(id);
-      if (heading) observer.observe(heading);
-    });
-    return () => observer.disconnect();
+    let frame = 0;
+    const pick = () => {
+      frame = 0;
+      let active = entries[0]?.id ?? "";
+      for (const { id } of entries) {
+        const heading = document.getElementById(id);
+        if (heading && heading.getBoundingClientRect().top <= 110) active = id;
+      }
+      setCurrent(active);
+    };
+    const queue = () => {
+      if (!frame) frame = requestAnimationFrame(pick);
+    };
+    pick();
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
+    return () => {
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("resize", queue);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, [entries]);
+
+  // Keep the active pill in view inside its own row; the page is not scrolled.
+  useEffect(() => {
+    if (variant !== "chips") return;
+    const row = nav.current;
+    const pill = row?.querySelector<HTMLElement>('[data-on="true"]');
+    if (!row || !pill) return;
+    const at = pill.offsetLeft - row.offsetLeft;
+    if (at < row.scrollLeft || at + pill.offsetWidth > row.scrollLeft + row.clientWidth)
+      row.scrollTo({ left: at - (row.clientWidth - pill.offsetWidth) / 2, behavior: reduce ? "auto" : "smooth" });
+  }, [current, variant, reduce]);
 
   const go = (id: string) => (event: React.MouseEvent) => {
     event.preventDefault();
@@ -43,7 +71,7 @@ export function PostContents({ entries, variant = "rail" }: { entries: Entry[]; 
 
   if (variant === "chips") {
     return (
-      <nav className="bd-chips" aria-label="On this page">
+      <nav ref={nav} className="bd-chips" aria-label="On this page">
         {entries.map(({ id, label }) => (
           <a key={id} href={`#${id}`} data-on={current === id ? "true" : undefined} aria-current={current === id ? "location" : undefined} onClick={go(id)}>
             {label}

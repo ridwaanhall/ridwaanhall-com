@@ -995,3 +995,34 @@ body:has(.fh-site) {
 
 /* The status tag and Featured sat edge to edge in a fact; they wrap right-aligned with the row-meta gap. */
 .fh-site .facts dd .fact-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 12px; }
+
+/* ---------------------------------------------------------------------------
+   Interface motion polish. Everything that moves sits in the no-preference
+   block; the reduced branch leaves the plain, still states.
+   --------------------------------------------------------------------------- */
+@keyframes fh-fade-in { from { opacity: 0; } }
+@keyframes fh-focus-in { from { outline-offset: 6px; } }
+
+/* Nav underline: grows from the left, drawn on the link's own background. */
+.fh-site .links a {
+  background: linear-gradient(currentColor, currentColor) 0 calc(100% - 5px) / 0 1px no-repeat content-box;
+  transition: color .2s, background-size .35s cubic-bezier(.2,.8,.2,1);
+}
+.fh-site .links a:hover, .fh-site .links a:focus-visible, .fh-site .links a.on { background-size: 100% 1px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Streamed blocks fade over the skeleton they replace; opacity only, so the measured box never moves. */
+  .fh-site [data-fh-scope] { animation: fh-fade-in .22s ease-out backwards; }
+  .fh-site :focus-visible { animation: fh-focus-in .16s ease-out; }
+  .fh-site .pcard { transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+  .fh-site .pcard:active { transform: scale(.995); }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  /* Cards only: a row moving would carry its border line with it, which reads as a glitch. */
+  .fh-site .pcard:hover, .fh-site .pcard:focus-within { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .fh-site [data-fh-scope], .fh-site :focus-visible { animation: none; }
+  .fh-site .links a { transition: color .01ms; }
+}

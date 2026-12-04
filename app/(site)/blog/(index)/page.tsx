@@ -53,6 +53,11 @@ export default async function BlogPage({ searchParams }: { searchParams: Writing
           title="Mostly about code, sometimes about everything else."
           lead="Notes on building APIs and models, guides I wished existed, and things I wanted to think through in writing."
           markdown="/blog"
+          fold={
+            posts.length > 0
+              ? `${posts.length} ${posts.length === 1 ? "post" : "posts"} · ${reads.toLocaleString("en-US")} reads · Latest ${postView(posts[0]).date}`
+              : undefined
+          }
           facts={[
             ["Posts", posts.length],
             ["Read", `${reads.toLocaleString("en-US")} times`],

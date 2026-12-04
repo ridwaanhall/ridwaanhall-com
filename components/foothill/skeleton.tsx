@@ -53,7 +53,7 @@ export function FilterBarSkeleton({ sort = 200, view = 108 }: { sort?: number; v
 }
 
 /** A page heading as `PageHead` draws it: two title lines, a lead, and the facts. */
-export function HeadSkeleton({ facts = 4, lines = 2 }: { facts?: number; lines?: number }) {
+export function HeadSkeleton({ facts = 4, lines = 2, fold }: { facts?: number; lines?: number; fold?: boolean }) {
   return (
     <section className="head wrap">
       <div style={{ display: "grid", gap: 12 }}>
@@ -66,13 +66,18 @@ export function HeadSkeleton({ facts = 4, lines = 2 }: { facts?: number; lines?:
         </div>
       </div>
       {facts > 0 && (
-        <div className="facts">
+        <div className="facts" data-fold={fold ? "" : undefined}>
           {Array.from({ length: facts }, (_, i) => (
             <div key={i}>
               <Bar w="38%" />
               <Bar w="20%" />
             </div>
           ))}
+        </div>
+      )}
+      {facts > 0 && fold && (
+        <div className="facts-line">
+          <Bar w="78%" />
         </div>
       )}
     </section>

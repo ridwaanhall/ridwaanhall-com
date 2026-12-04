@@ -67,6 +67,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
 
   return (
     <main className={MAIN}>
+      <div className="fh-progress" aria-hidden="true" />
       <JsonLdScript schemas={blogDetailSchemas(about, post)} />
       <div>
         <PageHead

@@ -1026,3 +1026,28 @@ body:has(.fh-site) {
   .fh-site [data-fh-scope], .fh-site :focus-visible { animation: none; }
   .fh-site .links a { transition: color .01ms; }
 }
+
+/* Titles on a phone wrap to two lines rather than cutting at one. The
+   underline sweep is a background on the block, drawn along its bottom edge,
+   so it sits under the last line at full width: the same place it was drawn
+   when the title was one line. */
+@media (max-width: 639px) {
+  .fh-site .pcard h3, .fh-site .prow .t, .fh-site .ticker .v { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; text-overflow: clip; }
+}
+
+/* A post's reading position: a 2px bar under the nav, scaled by the page's
+   scroll. Browsers without scroll-driven animations draw nothing. It is
+   position feedback, so it keeps running when motion is reduced. */
+.fh-site .fh-progress { display: none; }
+@supports (animation-timeline: scroll()) {
+  @keyframes fh-progress-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .fh-site .fh-progress { display: block; position: fixed; top: calc(var(--fh-nav) + 1px); left: 0; right: 0; height: 2px; z-index: 49; pointer-events: none; background: var(--fh-ink); transform: scaleX(0); transform-origin: 0 50%; animation: fh-progress-grow linear both; animation-timeline: scroll(root); }
+}
+
+/* The blog index's four facts fold into one muted line on a phone. */
+.fh-site .facts-line { display: none; }
+@media (max-width: 639px) {
+  .fh-site .facts[data-fold] { display: none; }
+  .fh-site .facts-line { display: block; margin: 0; padding: 12px 0; border-top: 1px solid var(--fh-line); border-bottom: 1px solid var(--fh-line); font-family: var(--fh-mono); font-size: 13px; line-height: 1.5; color: var(--fh-mute); }
+  .fh-site .facts-line .skb { height: 14px; margin-block: 3px; }
+}

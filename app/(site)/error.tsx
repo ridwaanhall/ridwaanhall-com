@@ -10,7 +10,7 @@ import { Broke } from "@/components/foothill/nothing";
  * navigation and the search; the root `app/error.tsx` covers what fails
  * outside it.
  */
-export default function Error({ error }: { error: Error & { digest?: string } }) {
+export default function Error({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     console.error("[error boundary]", error);
   }, [error]);
@@ -18,7 +18,7 @@ export default function Error({ error }: { error: Error & { digest?: string } })
   return (
     <main className={MAIN} data-quiet="">
       <div>
-        <Broke digest={error.digest} />
+        <Broke digest={error.digest} retry={retry} />
       </div>
     </main>
   );

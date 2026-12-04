@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { twinOf } from "@/lib/site/twins";
 import type { AboutData } from "@/lib/data/about";
 
-import { DEFAULT_OG_TYPE, DEFAULT_TWITTER_CARD, DEFAULT_TWITTER_SITE, SITE_NAME } from "./config";
+import { DEFAULT_OG_TYPE, DEFAULT_TWITTER_CARD, DEFAULT_TWITTER_SITE, SITE_NAME, SITE_URL } from "./config";
 import type { SeoData } from "./data";
 
 /**
@@ -45,7 +45,7 @@ export function buildMetadata(seo: SeoData, about: AboutData): Metadata {
       // The page's Markdown twin, for a crawler that reads the head to find it.
       // Derived from the canonical address, so a filtered listing -- whose
       // canonical is the unfiltered page -- names that page's twin.
-      types: { "text/markdown": markdownAddress(seo.canonical_url) },
+      types: { "text/markdown": markdownAddress(seo.canonical_url), "application/rss+xml": `${SITE_URL}/feed.xml` },
     },
     robots: {
       index: true,

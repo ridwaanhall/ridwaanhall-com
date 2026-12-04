@@ -69,12 +69,12 @@ export function Unpublished({ kind }: { kind: "project" | "post" }) {
 }
 
 /**
- * The site failed. Try again reloads the page rather than re-rendering the
- * segment: the failure this site actually has is a database that did not
- * answer, and a fresh request is what gives it another chance. The reference
+ * The site failed. Try again is the error boundary's `retry` (Next 16.3+),
+ * which re-fetches and re-renders the segment; without one it reloads the page,
+ * a fresh request, which is what a database that did not answer needs. The reference
  * is the error's digest, which the server logged with the same value.
  */
-export function Broke({ digest }: { digest?: string }) {
+export function Broke({ digest, retry }: { digest?: string; retry?: () => void }) {
   const when = new Date().toLocaleString("en-US", {
     month: "long",
     day: "2-digit",
@@ -92,7 +92,7 @@ export function Broke({ digest }: { digest?: string }) {
         Nothing you did. The page could not be put together just now; trying again usually works. If it keeps happening, a note helps.
       </p>
       <div className="acts">
-        <button type="button" className="btn" onClick={() => window.location.reload()}>
+        <button type="button" className="btn" onClick={() => (retry ? retry() : window.location.reload())}>
           <Icon name="refresh" />
           Try again
         </button>

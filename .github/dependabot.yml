@@ -1,0 +1,27 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # next-auth is pinned to a v5 beta; a bump across betas can change the
+    # adapter or session behaviour, so it is upgraded by hand, not by PR.
+    ignore:
+      - dependency-name: next-auth
+    groups:
+      framework:
+        patterns: [next, react, react-dom, eslint-config-next]
+      minor-and-patch:
+        update-types: [minor, patch]
+      major:
+        update-types: [major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]

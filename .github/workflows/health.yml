@@ -1,0 +1,50 @@
+name: Health
+
+# Nightly, read-only checks against production. Nothing here writes, snapshots
+# or restores, and nothing uploads an artifact (the repository is public).
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    env:
+      HAS_DB: ${{ secrets.STORAGE_POSTGRES_URL != '' }}
+      SITE_URL: https://ridwaanhall.com
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Security headers
+        run: node scripts/check-headers.mjs "$SITE_URL"
+
+      - name: Live configuration
+        run: node scripts/check-live-config.mjs "$SITE_URL"
+
+      - name: Database checks skipped
+        if: env.HAS_DB != 'true'
+        run: echo "::warning::STORAGE_POSTGRES_URL secret is not set; RLS and schema-mapping checks were skipped."
+
+      - name: Row Level Security
+        if: env.HAS_DB == 'true'
+        run: npx tsx scripts/check-rls.mjs
+        env:
+          STORAGE_POSTGRES_URL: ${{ secrets.STORAGE_POSTGRES_URL }}
+
+      - name: Schema mapping
+        if: env.HAS_DB == 'true'
+        run: npx tsx scripts/check-app-schema.mjs
+        env:
+          STORAGE_POSTGRES_URL: ${{ secrets.STORAGE_POSTGRES_URL }}

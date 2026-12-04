@@ -34,6 +34,17 @@ const built = await esbuild.build({
   jsx: "automatic",
   tsconfig: `${root}tsconfig.json`,
   define: { "process.env.NODE_ENV": '"production"' },
+  // The image field imports a key helper that hashes with node:crypto, which a
+  // browser build resolves to nothing; no case here uploads, so an empty module will do.
+  plugins: [
+    {
+      name: "stub-node-crypto",
+      setup(build) {
+        build.onResolve({ filter: /^node:crypto$/ }, () => ({ path: "node-crypto-stub", namespace: "stub" }));
+        build.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const createHash = () => { throw new Error('stub'); };", loader: "js" }));
+      },
+    },
+  ],
   logLevel: "error",
 });
 const script = built.outputFiles[0].text;
@@ -53,7 +64,7 @@ try {
   await page.setContent('<!doctype html><html><body><div id="root"></div></body></html>');
   await page.addScriptTag({ content: script });
   // Hydrated means the native selects have been hidden in favour of the drawn ones.
-  await page.waitForFunction(() => document.querySelectorAll('select[hidden]').length === 4);
+  await page.waitForFunction(() => document.querySelectorAll('select[hidden]').length === 6);
 
   for (const id of ["fixed", "control"]) {
     const form = page.locator(`#${id}`);
@@ -78,6 +89,26 @@ try {
     "control form (no onSubmit) is reset by React, so its second post differs",
     one !== two,
     "React no longer resets the form: this harness can no longer see the bug it guards",
+  );
+  // A record whose data changed on the server: the keyed fields must post the new values.
+  for (const id of ["keyed", "unkeyed"]) {
+    const form = page.locator(`#${id}`);
+    await form.locator("[data-revalidate]").click();
+    await page.waitForTimeout(100);
+    await form.locator("[data-save]").click();
+    await page.waitForFunction((key) => window.__posts[key].length >= 1, id);
+  }
+  const after = await page.evaluate(() => window.__posts);
+  const [keyedPost] = after.keyed;
+  const [unkeyedPost] = after.unkeyed;
+  console.log(`  keyed   after revalidation: ${keyedPost}\n  unkeyed after revalidation: ${unkeyedPost}`);
+  check("keyed RecordFields posts the new reference after revalidation", keyedPost.includes('["org","c"]'), keyedPost);
+  check("keyed RecordFields posts the new date after revalidation", keyedPost.includes('["day","2025-02-03"]'), keyedPost);
+  check("keyed RecordFields posts the new text after revalidation", keyedPost.includes('["title","New title"]'), keyedPost);
+  check(
+    "unkeyed fields keep stale state, so the harness can see the bug",
+    unkeyedPost.includes('["org","a"]') || unkeyedPost.includes('["day","2024-01-01"]') || unkeyedPost.includes('["title","Old title"]'),
+    "state now follows props without a key: the keyed case no longer proves anything",
   );
   check("no page errors", errors.length === 0, errors.join("; "));
 } finally {

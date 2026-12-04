@@ -325,6 +325,19 @@ should write twice.
   and dispatches the action itself so nothing is reset. `form-reset.test.ts`
   fails on one that does not; `check-form-reset.mjs` proves the mechanism
   offline, and `check-admin-noop-save.mjs` now presses Save twice.
+- **Controls seed their state from props once, so a record that changes
+  elsewhere must remount them.** Next keeps visited routes alive, so going back
+  to a record edited in another tab re-renders with fresh props and stale state,
+  and the next Save writes the old values back. `RecordFields`
+  (`components/admin/record-fields.tsx`) holds everything in the form that
+  renders data and `RecordForm` keys it on `recordVersion(values, inlineRows)`
+  (`lib/admin/record-version.ts`, stable key order). **Never key the `<form>`
+  itself**: the action result and the revalidated props land in the same
+  commit, so remounting the form drops the "Saved." toast. A failed save
+  revalidates nothing, so typed input survives it. `AccessMatrix` adopts new
+  props the way `InlineEditor` does, by comparing a signature during render.
+  `check-form-reset.mjs` mounts the real `RecordFields` and proves it, with an
+  unkeyed control to show the harness can see the stale value.
 - **The datetime control is Jakarta time on both sides**, drawn by
   `toAdminLocalInput` and read back by `fromAdminLocalInput`. "Local" meant the
   server's zone while rendering and parsing and the reader's while hydrating,

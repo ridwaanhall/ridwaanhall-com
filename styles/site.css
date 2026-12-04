@@ -297,6 +297,7 @@ body:has(.fh-site) {
 /* controls */
 .fh-site .field { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px; border: 1px solid var(--fh-line); border-radius: var(--fh-r-m); background: var(--fh-surface); }
 .fh-site .field:focus-within { border-color: var(--fh-ink); }
+.fh-site .field:has(input:focus-visible) { outline: 2px solid var(--fh-ink); outline-offset: 2px; }
 .fh-site .field input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font-size: 14.5px; }
 .fh-site .field input::placeholder { color: var(--fh-mute); }
 .fh-site .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
@@ -700,6 +701,7 @@ body:has(.fh-site) {
 .fh-site .input { width: 100%; border: 1px solid var(--fh-line); background: transparent; border-radius: var(--fh-r-m); padding: 12px 14px; font-size: 16px; }
 .fh-site .input:hover { border-color: var(--fh-line-2); }
 .fh-site .input:focus { outline: none; border-color: var(--fh-ink); }
+.fh-site .input:focus-visible { outline: 2px solid var(--fh-ink); outline-offset: 2px; }
 .fh-site .input::placeholder { color: var(--fh-mute); }
 .fh-site textarea.input { min-height: 160px; resize: vertical; }
 .fh-site .check { border: 1px dashed var(--fh-line-2); border-radius: var(--fh-r-m); padding: 12px 14px; font-size: 13px; color: var(--fh-mute); display: flex; justify-content: space-between; gap: 12px; align-items: center; }

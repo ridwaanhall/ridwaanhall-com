@@ -25,7 +25,7 @@
  * which then proves they are gone.
  */
 import { config } from "dotenv";
-import { baseUrl, cookieScope, mintSession, pgPool, reporter, sessionCookieName } from "./harness.mjs";
+import { baseUrl, cookieScope, mintSession, pgPool, purgeChangeHistory, reporter, sessionCookieName } from "./harness.mjs";
 
 config({ path: ".env.local", quiet: true });
 
@@ -129,6 +129,9 @@ try {
     `select (select count(*) from app.project where slug like 'zz-publish-probe-%') + (select count(*) from app.blog_post where slug like 'zz-publish-probe-%') as left`,
   );
   check("the probe rows are gone", Number(rows[0].left) === 0, `${rows[0].left} left`);
+  // Publishing and unpublishing went through the admin's save, which logged a
+  // change row for each probe; removed by the probes' own ids.
+  await purgeChangeHistory(pool, created.map(({ id }) => id), check);
   await pool.end();
 }
 

@@ -288,6 +288,13 @@ export function Changelist<Row>({
                         >
                           {String(column.value(row) ?? "")}
                         </Link>
+                      ) : column.href?.(row) ? (
+                        <Link
+                          href={column.href(row) as Route}
+                          className="rounded text-zinc-300 underline-offset-2 transition-colors hover:text-indigo-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
+                        >
+                          {String(column.value(row) ?? "")}
+                        </Link>
                       ) : (
                         <Cell kind={column.kind} value={column.value(row)} />
                       )}

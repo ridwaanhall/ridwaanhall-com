@@ -225,7 +225,9 @@ export const commentForm: AdminFormModel = {
     },
     {
       fields: [
-        { name: "body", column: comment.body, label: "Comment", kind: "textarea", required: true },
+        // `logRedact`: a reader's own words are not copied into the change
+        // history, which is kept forever.
+        { name: "body", column: comment.body, label: "Comment", kind: "textarea", required: true, logRedact: true },
         {
           name: "isDeleted",
           column: comment.isDeleted,

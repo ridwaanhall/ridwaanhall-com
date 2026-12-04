@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 
 import { useActionSubmit } from "@/components/admin/use-action-submit";
+import { useSaveShortcut } from "@/components/admin/use-save-shortcut";
 import { useUnsavedGuard } from "@/components/admin/use-unsaved-guard";
 import { saveAccess, type AccessResult } from "@/lib/actions/access";
+import { VERSION_FIELD } from "@/lib/admin/record-version";
 import { ADMIN_ACTIONS, withImpliedView, type AdminAction, type Grant } from "@/lib/auth/permissions";
 import { ACCESS_PRESETS, grantsForPreset, type AccessPreset } from "@/lib/auth/presets";
 import { notify } from "@/lib/notify";
@@ -74,6 +76,7 @@ export function AccessMatrix({
   username,
   isSelf,
   initialSuperuser,
+  version,
   rows,
   listHref,
 }: {
@@ -82,6 +85,13 @@ export function AccessMatrix({
   /** The signed-in superuser is editing their own account. */
   isSelf: boolean;
   initialSuperuser: boolean;
+  /**
+   * The stored role and grants this matrix was drawn from, as `accessVersion`
+   * computed them on the server. Posted back so `saveAccess` can refuse a save
+   * from a tab that is out of date -- a second owner's stale matrix would
+   * otherwise re-grant what the first had just removed.
+   */
+  version: string;
   rows: MatrixRow[];
   listHref: Route;
 }) {
@@ -118,7 +128,10 @@ export function AccessMatrix({
    * every unrelated re-render -- the ref records what has already been spoken.
    * The same guard `record-form.tsx` carries, for the same reason.
    */
-  useUnsavedGuard(formRef, signature, { disabled: saving });
+  // Re-baselined when either moves: the version also covers stored rows the
+  // matrix does not draw (a screen since removed from the registry).
+  useUnsavedGuard(formRef, `${version}\n${signature}`, { disabled: saving });
+  useSaveShortcut(formRef, { disabled: saving });
 
   const announced = useRef<AccessResult | null>(null);
   useEffect(() => {
@@ -254,6 +267,9 @@ export function AccessMatrix({
 
   return (
     <form ref={formRef} action={action} onSubmit={onSubmit} className="space-y-6">
+      {/* Outside both fieldsets: a disabled fieldset does not post its inputs,
+          and this has to arrive whether or not the grants are live. */}
+      <input type="hidden" name={VERSION_FIELD} value={version} />
       {/*
         The role, above the matrix and separated from it, because it is not a
         row in it: a superuser's answers do not come from these boxes at all.

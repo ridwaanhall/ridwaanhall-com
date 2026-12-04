@@ -23,7 +23,7 @@
  *   npx tsx --conditions=react-server scripts/check-admin-access.mjs [base]
  */
 import { config } from "dotenv";
-import { baseUrl, cookieScope, mintSession, reporter, sessionCookieName } from "./harness.mjs";
+import { baseUrl, cookieScope, mintSession, purgeChangeHistory, reporter, sessionCookieName } from "./harness.mjs";
 
 config({ path: ".env.local", quiet: true });
 config({ path: ".env", quiet: true });
@@ -33,7 +33,7 @@ const { ADMIN_ENTRIES, ADMIN_ENTRIES_BY_KEY, adminPath } = await import(
   "../lib/admin/registry.ts"
 );
 const { db, pool } = await import("../lib/db/client.ts");
-const { account, adminAccess } = await import("../lib/db/app-schema.ts");
+const { account, adminAccess, adminChange } = await import("../lib/db/app-schema.ts");
 const { and, asc, eq, inArray, ne } = await import("drizzle-orm");
 const { idWhere } = await import("./fixture-ids.mjs");
 
@@ -114,7 +114,13 @@ const leaks = (body) => ROW_MARKERS.filter((marker) => body.includes(marker));
 
 /** The keys a grant may name, which is every screen but the one that grants. */
 const GRANTABLE = ADMIN_ENTRIES.filter((entry) => !entry.superuserOnly).map((entry) => entry.key);
-const SUPERUSER_ONLY = ADMIN_ENTRIES.find((entry) => entry.superuserOnly);
+// By key, then its flag asserted: "the first superuserOnly entry" stopped
+// meaning Access once the change history became superuser-only too.
+const SUPERUSER_ONLY = ADMIN_ENTRIES.find((entry) => entry.key === "access");
+if (!SUPERUSER_ONLY?.superuserOnly) {
+  console.error("the registry's access entry is missing or not superuserOnly");
+  process.exit(1);
+}
 
 // A screen this account will be allowed to see, so "the rail is empty" is never
 // what a passing gate check is actually measuring.
@@ -123,6 +129,9 @@ const VISIBLE = "certification";
 const stamp = Date.now();
 const username = `zz-access-${stamp}`;
 let subjectId = null;
+// A change-history row this harness writes, so the history screen has row data
+// of its own to leak. Deleted in the `finally`.
+let markerChangeId = null;
 
 try {
   /*
@@ -383,6 +392,38 @@ try {
       "and it does not appear in the rail or on the index",
       !index.text.includes(">Access<"),
     );
+  }
+
+  {
+    /*
+     * The change history: superuser-only and not grantable, so a narrowed
+     * staff account gets no row data from it even holding a grant row written
+     * straight into the table. A marker row of its own, so "absent" is
+     * measured against something that is certainly there.
+     */
+    const marker = `zz-history-${stamp}`;
+    const [inserted] = await db
+      .insert(adminChange)
+      .values({ actorLabel: marker, modelKey: "zz-harness", action: "change", changes: { zz: [marker, marker] } })
+      .returning({ id: adminChange.id });
+    markerChangeId = inserted.id;
+    await db.insert(adminAccess).values({
+      accountId: subjectId,
+      modelKey: "history",
+      canView: true,
+      canAdd: true,
+      canChange: true,
+      canDelete: true,
+    });
+    const list = await get("/admin/history", cookie);
+    const detail = await get(`/admin/history/${markerChangeId}`, cookie);
+    check(
+      "not a superuser: the change history carries no row data, granted or not",
+      !list.body.includes(marker) && !detail.body.includes(marker) && !list.body.includes("/admin/history/"),
+      list.body.includes(marker) || detail.body.includes(marker) ? "marker leaked" : "clean",
+    );
+    const index = await get("/admin", cookie);
+    check("and the rail does not offer it", !index.text.includes(">Change history<"));
   }
 
   // --- superuser --------------------------------------------------------------
@@ -729,6 +770,11 @@ try {
     }
   }
 } finally {
+  if (markerChangeId) {
+    await db.delete(adminChange).where(eq(adminChange.id, markerChangeId));
+    const left = await db.select({ id: adminChange.id }).from(adminChange).where(eq(adminChange.id, markerChangeId));
+    check("cleanup: the marker change row is gone", left.length === 0);
+  }
   if (subjectId) {
     /*
      * Restored, then proved restored. The grants go with the account through
@@ -745,6 +791,9 @@ try {
     const account_ = await db.select({ id: account.id }).from(account).where(eq(account.id, subjectId));
 
     check("cleanup: the harness account is gone", account_.length === 0);
+    // Its matrix saves logged `access` rows against its id, which `ON DELETE
+    // SET NULL` on actor_id does not touch: record_id is a bare uuid.
+    await purgeChangeHistory(pool, [subjectId], check);
     check("cleanup: and its grants went with it", left.length === 0, `${left.length} left`);
   }
 

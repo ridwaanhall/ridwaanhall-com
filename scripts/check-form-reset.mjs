@@ -15,6 +15,10 @@
  * if React stops resetting, that line fails loudly rather than the check
  * passing without ever having been able to fail.
  *
+ * Ctrl/Cmd+S is proved on the same page: it must post exactly what clicking
+ * Save posts, once, and nothing (but swallow the key) while the confirm dialog
+ * is open.
+ *
  *   node scripts/check-form-reset.mjs
  */
 import { createRequire } from "node:module";
@@ -78,7 +82,7 @@ try {
   await open(page);
   await page.addScriptTag({ content: script });
   // Hydrated means the native selects have been hidden in favour of the drawn ones.
-  await page.waitForFunction(() => document.querySelectorAll('select[hidden]').length === 7);
+  await page.waitForFunction(() => document.querySelectorAll('select[hidden]').length === 8);
 
   for (const id of ["fixed", "control"]) {
     const form = page.locator(`#${id}`);
@@ -163,7 +167,7 @@ try {
     const probe = await context.newPage();
     await open(probe);
     await probe.addScriptTag({ content: script });
-    await probe.waitForFunction(() => document.querySelectorAll("select[hidden]").length === 7);
+    await probe.waitForFunction(() => document.querySelectorAll("select[hidden]").length === 8);
     // Chromium raises beforeunload only for a page the user has interacted with, so click first.
     await probe.locator("#guarded input[name=title]").click();
     if (edit) await probe.locator("#guarded input[name=title]").fill("Typed");
@@ -177,6 +181,48 @@ try {
   };
   check("beforeunload: dirty raises a dialog", await closeRaises(true));
   check("beforeunload: clean does not", !(await closeRaises(false)));
+
+  // Ctrl/Cmd+S: the same path as the Save button, once, and never behind a dialog.
+  {
+    const form = page.locator("#shortcut");
+    const title = form.locator("input[name=title]");
+    const posts = () => page.evaluate(() => window.__posts.shortcut.length);
+    await title.fill("Shortcut edit");
+    await title.focus();
+    await page.keyboard.press("Control+s");
+    await page.waitForFunction(() => window.__posts.shortcut.length >= 1, null, { timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    check("Ctrl+S on a dirty form submits exactly once", (await posts()) === 1, `posts: ${await posts()}`);
+
+    await form.locator("[data-save]").click();
+    await page.waitForFunction(() => window.__posts.shortcut.length >= 2, null, { timeout: 3000 }).catch(() => {});
+    const [byKey, byClick] = await page.evaluate(() => window.__posts.shortcut);
+    console.log(`  shortcut Ctrl+S: ${byKey}\n  shortcut click:  ${byClick}`);
+    check("Ctrl+S posts the same FormData as clicking Save", Boolean(byKey) && byKey === byClick, `${byKey} vs ${byClick}`);
+    check("the post carries the edit and the version", Boolean(byKey) && byKey.includes('["title","Shortcut edit"]') && byKey.includes('["__version",'), byKey);
+
+    await page.keyboard.press("Meta+s");
+    await page.waitForTimeout(300);
+    check("Cmd+S does the same", (await posts()) === 3, `posts: ${await posts()}`);
+
+    // Registered now, after the hook's own window listener, so it reads the event once that has run.
+    await page.evaluate(() =>
+      window.addEventListener("keydown", (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") window.__lastSaveKey = { prevented: event.defaultPrevented };
+      }),
+    );
+    await form.locator("[data-ask]").click();
+    await dialog.waitFor();
+    // Focus back inside the form, so the only thing standing the shortcut down is the open dialog.
+    await title.focus();
+    await page.keyboard.press("Control+s");
+    await page.waitForTimeout(300);
+    check("Ctrl+S while the confirm dialog is open does not submit", (await posts()) === 3, `posts: ${await posts()}`);
+    const lastKey = await page.evaluate(() => window.__lastSaveKey);
+    check("and is default-prevented, so the browser's Save-page dialog never opens", lastKey?.prevented === true, JSON.stringify(lastKey));
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.waitFor({ state: "detached" });
+  }
 
   check("no page errors", errors.length === 0, errors.join("; "));
 } finally {

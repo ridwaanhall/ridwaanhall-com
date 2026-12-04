@@ -46,6 +46,17 @@ export const adminAccess = app.table("admin_access", {
   canDelete: boolean("can_delete").notNull().default(false),
 });
 
+export const adminChange = app.table("admin_change", {
+  id: uuid().primaryKey().defaultRandom(),
+  at: timestamp({ withTimezone: true, mode: "string" }).notNull().defaultNow(),
+  actorId: uuid("actor_id").references((): AnyPgColumn => account.id),
+  actorLabel: text("actor_label").notNull().default(''),
+  modelKey: text("model_key").notNull(),
+  recordId: uuid("record_id"),
+  action: text().notNull(),
+  changes: jsonb().notNull().default({}),
+});
+
 export const application = app.table("application", {
   id: uuid().primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").references((): AnyPgColumn => organization.id).notNull(),

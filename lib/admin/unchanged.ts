@@ -19,7 +19,7 @@ import { loadInlineRows, type InlineRow } from "@/lib/admin/inlines";
 import { loadFormValues } from "@/lib/admin/record";
 import { sameFormValues } from "@/lib/admin/same-value";
 import { mediaAsset } from "@/lib/db/app-schema";
-import { db } from "@/lib/db/client";
+import { db, type Executor } from "@/lib/db/client";
 
 /**
  * Whether a save would change anything at all.
@@ -43,14 +43,22 @@ import { db } from "@/lib/db/client";
 export type StoredRecord = { values: FormValues; inlines: Record<string, InlineRow[]> };
 
 /** The record as its form was drawn: own fields, many-to-manys, and inline rows. */
-export async function loadStoredRecord(model: AdminFormModel, id: string): Promise<StoredRecord | null> {
-  const values = await loadFormValues(model, id);
+export async function loadStoredRecord(
+  model: AdminFormModel,
+  id: string,
+  /** A transaction, for the version check that has to read under its lock. */
+  executor: Executor = db,
+): Promise<StoredRecord | null> {
+  const values = await loadFormValues(model, id, executor);
   if (!values) return null;
-  const inlines = Object.fromEntries(
-    await Promise.all(
-      (model.inlines ?? []).map(async (inline) => [inline.name, await loadInlineRows(inline, id)] as const),
-    ),
-  );
+  /*
+   * One at a time rather than `Promise.all`: on a transaction every query runs
+   * over the one connection anyway, and sequencing them keeps that explicit.
+   */
+  const inlines: Record<string, InlineRow[]> = {};
+  for (const inline of model.inlines ?? []) {
+    inlines[inline.name] = await loadInlineRows(inline, id, executor);
+  }
   return { values, inlines };
 }
 

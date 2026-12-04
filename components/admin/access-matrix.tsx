@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 
 import { useActionSubmit } from "@/components/admin/use-action-submit";
+import { useUnsavedGuard } from "@/components/admin/use-unsaved-guard";
 import { saveAccess, type AccessResult } from "@/lib/actions/access";
 import { ADMIN_ACTIONS, withImpliedView, type AdminAction, type Grant } from "@/lib/auth/permissions";
 import { ACCESS_PRESETS, grantsForPreset, type AccessPreset } from "@/lib/auth/presets";
@@ -90,6 +91,7 @@ export function AccessMatrix({
   );
   const onSubmit = useActionSubmit(action);
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
 
   const [superuser, setSuperuser] = useState(initialSuperuser);
   const [grants, setGrants] = useState<Record<string, Grant>>(() =>
@@ -116,6 +118,8 @@ export function AccessMatrix({
    * every unrelated re-render -- the ref records what has already been spoken.
    * The same guard `record-form.tsx` carries, for the same reason.
    */
+  useUnsavedGuard(formRef, signature, { disabled: saving });
+
   const announced = useRef<AccessResult | null>(null);
   useEffect(() => {
     if (!state || announced.current === state) return;
@@ -249,7 +253,7 @@ export function AccessMatrix({
   const granted = rows.filter((row) => (grants[row.key] ?? row.grant).view).length;
 
   return (
-    <form action={action} onSubmit={onSubmit} className="space-y-6">
+    <form ref={formRef} action={action} onSubmit={onSubmit} className="space-y-6">
       {/*
         The role, above the matrix and separated from it, because it is not a
         row in it: a superuser's answers do not come from these boxes at all.

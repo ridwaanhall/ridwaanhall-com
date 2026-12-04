@@ -338,6 +338,18 @@ should write twice.
   props the way `InlineEditor` does, by comparing a signature during render.
   `check-form-reset.mjs` mounts the real `RecordFields` and proves it, with an
   unkeyed control to show the harness can see the stale value.
+- **Leaving a form with unsaved edits asks first, and "unsaved" is computed at
+  the moment of leaving.** `useUnsavedGuard` (`components/admin/use-unsaved-guard.ts`,
+  used by `RecordForm` and `AccessMatrix`) compares `formSnapshot(new FormData(form))`
+  (`lib/admin/form-snapshot.ts`) with a baseline taken in an effect keyed on the
+  form's data version, so a save that changed data re-baselines when the fields
+  remount and a failed one stays dirty. It is never tracked from events: the drawn
+  controls set their native inputs from React state and fire no `input` event.
+  It intercepts reload, close and external URLs (`beforeunload`) and in-app anchor
+  clicks (a capture-phase listener plus `useConfirm`); it is off while a save or
+  delete is in flight, and **the back and forward buttons are not intercepted** --
+  the App Router has no reliable API for it. `check-form-reset.mjs` proves it
+  offline, including a drawn select and `beforeunload`.
 - **The datetime control is Jakarta time on both sides**, drawn by
   `toAdminLocalInput` and read back by `fromAdminLocalInput`. "Local" meant the
   server's zone while rendering and parsing and the reader's while hydrating,

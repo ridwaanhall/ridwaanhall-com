@@ -38,6 +38,13 @@ const built = await esbuild.build({
   // browser build resolves to nothing; no case here uploads, so an empty module will do.
   plugins: [
     {
+      // The guard's router comes from next/navigation, which does not exist offline.
+      name: "stub-next-navigation",
+      setup(build) {
+        build.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: `${root}scripts/fixtures/next-navigation-stub.js` }));
+      },
+    },
+    {
       name: "stub-node-crypto",
       setup(build) {
         build.onResolve({ filter: /^node:crypto$/ }, () => ({ path: "node-crypto-stub", namespace: "stub" }));
@@ -57,14 +64,21 @@ const check = (name, pass, detail = "") => {
   if (!pass) failed += 1;
 };
 
+// The guard only acts on same-origin links, and about:blank has no origin, so pages load from a real one.
+const HTML = '<!doctype html><html><body><div id="root"></div></body></html>';
+const open = async (target) => {
+  await target.route("http://harness.test/**", (route) => route.fulfill({ contentType: "text/html", body: HTML }));
+  await target.goto("http://harness.test/form");
+};
+
 try {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.setContent('<!doctype html><html><body><div id="root"></div></body></html>');
+  await open(page);
   await page.addScriptTag({ content: script });
   // Hydrated means the native selects have been hidden in favour of the drawn ones.
-  await page.waitForFunction(() => document.querySelectorAll('select[hidden]').length === 6);
+  await page.waitForFunction(() => document.querySelectorAll('select[hidden]').length === 7);
 
   for (const id of ["fixed", "control"]) {
     const form = page.locator(`#${id}`);
@@ -110,6 +124,60 @@ try {
     unkeyedPost.includes('["org","a"]') || unkeyedPost.includes('["day","2024-01-01"]') || unkeyedPost.includes('["title","Old title"]'),
     "state now follows props without a key: the keyed case no longer proves anything",
   );
+
+  // The unsaved-changes guard. A click on the page's own link is counted by its
+  // handler, which runs only when the guard let the click through.
+  const link = page.locator("#elsewhere");
+  const dialog = page.locator("#confirm-dialog");
+  await link.click();
+  check("clean form: the link click is not intercepted", (await page.evaluate(() => window.__clicks)) === 1 && (await dialog.count()) === 0);
+
+  await page.locator("#guarded input[name=title]").fill("Typed");
+  await link.click();
+  await dialog.waitFor();
+  check("typed edit: the link opens the leave dialog", (await dialog.textContent()).includes("Leave without saving?"));
+  check("typed edit: the link's own handler did not run", (await page.evaluate(() => window.__clicks)) === 1);
+  check("cancelled leave never reaches the loading bar's listener", (await page.evaluate(() => window.__barStarts)) === 1, "bar count should only hold the clean click");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "detached" });
+  check("cancel keeps the page and the typed value", (await page.locator("#guarded input[name=title]").inputValue()) === "Typed" && (await page.evaluate(() => window.__pushes.length)) === 0);
+
+  // Back to clean, then a drawn select: no DOM input event fires, the lazy compare must still see it.
+  await page.locator("#guarded input[name=title]").fill("Old title");
+  await link.click();
+  check("restoring the value makes the form clean again", (await page.evaluate(() => window.__clicks)) === 2 && (await dialog.count()) === 0);
+  await page.locator("#guarded button[aria-haspopup]").first().click();
+  await page.getByRole("option", { name: "Beta" }).click();
+  await link.click();
+  await dialog.waitFor({ timeout: 3000 }).catch(() => {});
+  check("drawn select change is dirty too", (await dialog.count()) === 1 && (await page.evaluate(() => window.__clicks)) === 2);
+  await dialog.getByRole("button", { name: "Leave" }).click();
+  await page.waitForFunction(() => window.__pushes.length === 1);
+  check("Leave pushes the href", (await page.evaluate(() => window.__pushes[0])) === "/elsewhere");
+
+  // beforeunload: a dirty page raises a dialog on close, a clean one does not.
+  const closeRaises = async (edit) => {
+    // A context's last page is not asked about beforeunload when closed, so keep a spare beside it.
+    const context = await browser.newContext();
+    await context.newPage();
+    const probe = await context.newPage();
+    await open(probe);
+    await probe.addScriptTag({ content: script });
+    await probe.waitForFunction(() => document.querySelectorAll("select[hidden]").length === 7);
+    // Chromium raises beforeunload only for a page the user has interacted with, so click first.
+    await probe.locator("#guarded input[name=title]").click();
+    if (edit) await probe.locator("#guarded input[name=title]").fill("Typed");
+    const seen = probe.waitForEvent("dialog", { timeout: 1500 }).catch(() => null);
+    await probe.close({ runBeforeUnload: true });
+    const dialog = await seen;
+    const raised = dialog?.type() === "beforeunload";
+    await dialog?.dismiss().catch(() => {});
+    await context.close();
+    return raised;
+  };
+  check("beforeunload: dirty raises a dialog", await closeRaises(true));
+  check("beforeunload: clean does not", !(await closeRaises(false)));
+
   check("no page errors", errors.length === 0, errors.join("; "));
 } finally {
   await browser.close();

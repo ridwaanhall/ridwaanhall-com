@@ -213,8 +213,8 @@ export function Reveal({
             autoAlpha: 0,
             duration: 0.9,
             ease: EASE,
-            stagger: 0.07,
-            delay,
+            // 40ms steps, capped at six so a long list never trails.
+            delay: (i: number) => delay + Math.min(i, 6) * 0.04,
             paused: true,
             clearProps: "transform,opacity",
           });

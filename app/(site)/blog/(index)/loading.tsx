@@ -4,7 +4,7 @@ import { CardsSkeleton, FilterBarSkeleton, HeadSkeleton, PageSkeleton, RowSkelet
 export default function Loading() {
   return (
     <PageSkeleton>
-      <HeadSkeleton facts={4} />
+      <HeadSkeleton facts={4} fold />
       <section className="wrap sec" style={{ borderTop: 0, paddingTop: 0 }}>
         <CardsSkeleton count={3} />
       </section>

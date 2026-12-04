@@ -9,12 +9,14 @@ import { MAIN } from "@/components/foothill/layout";
 import { MarkdownChips } from "@/components/foothill/markdown";
 import { PageMotion, Reveal } from "@/components/foothill/motion";
 import { featuredProjects, projectView } from "@/components/foothill/rows";
-import { Button, Crumb, Facts, Heading, ProjectStatus, SkillGlyph, Tag, TextLink } from "@/components/foothill/ui";
+import { Button, Crumb, Heading, ProjectStatus, SkillGlyph, Tag, TextLink } from "@/components/foothill/ui";
 import { JsonLdScript } from "@/components/seo/json-ld";
 import { CommentSectionFor, CommentSectionSkeleton } from "@/components/site/comments/mount";
 import { RichText } from "@/components/site/rich-text";
 import { getAboutData } from "@/lib/data/about";
 import { findBySlug, getProjects, sortProjects, type Project } from "@/lib/data/content";
+import { outlineHtml } from "@/lib/utils/outline";
+import { sanitizeRichText } from "@/lib/utils/sanitize";
 import { projectDetailSeo } from "@/lib/seo/data";
 import { buildMetadata } from "@/lib/seo/metadata";
 import { projectDetailSchemas } from "@/lib/seo/schemas-for-page";
@@ -67,63 +69,70 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     .slice(0, 3);
   const usedBy = (name: string) => views.filter((entry) => entry.stack.includes(name)).length;
   const linked = Boolean(project.demo_url || project.github_url);
-  const facts: [string, React.ReactNode][] = [
-    [
-      "Status",
-      <span key="status">
-        <span className="fact-tags">
-          <ProjectStatus slug={project.status} label={project.status_label} description={project.status_description} />
-          {project.is_featured && <Tag>Featured</Tag>}
-        </span>
-        {project.status_description && <span className="why">{project.status_description}</span>}
-      </span>,
-    ],
-    ["Kind", view.kind],
-    ...(view.started ? [["Started", view.started] as [string, string]] : []),
-    ...(view.updated && view.updated !== view.started ? [["Updated", view.updated] as [string, string]] : []),
-  ];
+  // Bodies are written with h3 sections as often as h2, so the outline uses the top level the body actually has.
+  const outline = outlineHtml(sanitizeRichText(project.description_html)).headings;
+  const level = outline.some((entry) => entry.level === 2) ? 2 : 3;
+  const story = outline.filter((entry) => entry.level === level);
+  const toc = [...story.map(({ id, label }) => ({ id, label })), ...(project.features.length > 0 ? [{ id: "pd-features", label: "What it does" }] : [])];
+  const timeline = view.started && view.updated && view.updated !== view.started ? `${view.started} \u2192 ${view.updated}` : view.started || view.updated;
+  const stack = project.tech_stack.length > 0;
 
   return (
     <main className={MAIN}>
       <JsonLdScript schemas={projectDetailSchemas(about, project)} />
       <div>
-        <section className="head wrap">
-          <div>
-            <Crumb href="/projects">Work</Crumb>
-            <h1 className="t1" data-fh-split="">
-              {project.title}
-            </h1>
-            {project.headline && <p className="lead">{project.headline}</p>}
+        <section className="pd-head wrap">
+          <Crumb href="/projects">Work</Crumb>
+          <div className="pd-head-row">
+            <div className="pd-head-text">
+              <h1 className="t1" data-fh-split="">
+                {project.title}
+              </h1>
+              {project.headline && <p className="lead">{project.headline}</p>}
+              <MarkdownChips path={`/projects/${project.slug}`} />
+            </div>
             {linked && (
-              <div className="link-row" data-fh-enter="">
+              <div className="pd-actions" data-fh-enter="">
                 <Links project={project} />
               </div>
             )}
-            <MarkdownChips path={`/projects/${project.slug}`} />
-          </div>
-          <div data-fh-enter="">
-            <Facts rows={facts} />
           </div>
         </section>
 
         {project.image_list && project.image_list.length > 0 && (
-          <section className="wrap" style={{ paddingBottom: 40 }}>
+          <section className="wrap pd-media">
             <Gallery images={project.image_list} alts={project.image_alts} title={project.title} />
           </section>
         )}
 
-        <section className="wrap sec">
-          <div className="proj-body">
-            <div style={{ minWidth: 0 }}>
-              <Heading title="About it" />
-              <RichText html={project.description_html} className="article" />
+        <section className="wrap pd-facts-wrap">
+          <dl className="pd-facts" data-n={String(1 + (view.kind ? 1 : 0) + (timeline ? 1 : 0) + (stack ? 1 : 0))}>
+            <div>
+              <dt>Status</dt>
+              <dd>
+                <span className="fact-tags">
+                  <ProjectStatus slug={project.status} label={project.status_label} description={project.status_description} />
+                  {project.is_featured && <Tag>Featured</Tag>}
+                </span>
+              </dd>
             </div>
-            <aside className="side-card">
-              <Facts rows={facts} />
-              {project.tech_stack.length > 0 && (
-                <div>
-                  <span className="meta">Built with</span>
-                  <div className="sk-list" style={{ marginTop: 10 }}>
+            {view.kind && (
+              <div>
+                <dt>Kind</dt>
+                <dd>{view.kind}</dd>
+              </div>
+            )}
+            {timeline && (
+              <div>
+                <dt>Timeline</dt>
+                <dd className="mono">{timeline}</dd>
+              </div>
+            )}
+            {stack && (
+              <div className="pd-stack">
+                <dt>Built with</dt>
+                <dd>
+                  <span className="sk-list">
                     {project.tech_stack.map((skill) => (
                       <Link
                         key={skill.name}
@@ -136,32 +145,43 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                         <span className="n mono">{usedBy(skill.name)}</span>
                       </Link>
                     ))}
-                  </div>
-                </div>
-              )}
-              {linked && (
-                <div style={{ display: "grid", gap: 8 }}>
-                  <Links project={project} />
-                </div>
-              )}
-            </aside>
-          </div>
+                  </span>
+                </dd>
+              </div>
+            )}
+          </dl>
         </section>
 
-        {project.features.length > 0 && (
-          <section className="wrap sec">
-            <Heading title="What it does" count={project.features.length} />
-            <Reveal stagger className="pgrid three">
-              {project.features.map((feature, i) => (
-                <div key={feature.title} className="feature">
-                  <span className="mono mute">{String(i + 1).padStart(2, "0")}</span>
-                  <h3 className="t3">{feature.title}</h3>
-                  {feature.description && <p className="meta">{feature.description}</p>}
-                </div>
-              ))}
-            </Reveal>
+        <section className="wrap pd-story" data-toc={toc.length > 1 ? "" : undefined}>
+          {toc.length > 1 && (
+            <nav className="pd-toc" aria-label="On this page">
+              <p className="pd-toc-h mono">On this page</p>
+              <ol>
+                {toc.map((entry) => (
+                  <li key={entry.id}>
+                    <a href={`#${entry.id}`}>{entry.label}</a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+          <div className="pd-main" data-lv={level}>
+            <RichText html={project.description_html} className="article" outline />
+            {project.features.length > 0 && (
+              <section id="pd-features" className="pd-sec">
+                <h2 className="t2">What it does</h2>
+                <Reveal stagger className="pd-feats">
+                  {project.features.map((feature) => (
+                    <div key={feature.title} className="pd-feat">
+                      <h3>{feature.title}</h3>
+                      {feature.description && <p>{feature.description}</p>}
+                    </div>
+                  ))}
+                </Reveal>
+              </section>
+            )}
             {project.tags.length > 0 && (
-              <div className="sk-list" style={{ marginTop: 32 }} aria-label="Tags">
+              <div className="sk-list pd-tags" aria-label="Tags">
                 {project.tags.map((tag) => (
                   <Link key={tag} className="tag" href={`/projects?q=${encodeURIComponent(tag)}` as Route}>
                     #{tag}
@@ -169,16 +189,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 ))}
               </div>
             )}
-            {linked && (
-              <div className="link-row">
-                <Links project={project} />
-              </div>
-            )}
-          </section>
-        )}
+          </div>
+        </section>
 
         {(previous || next) && (
-          <nav className="wrap pn" aria-label="More projects">
+          <nav className="wrap pn pd-pn" aria-label="More projects">
             {previous ? (
               <Link href={`/projects/${previous.slug}` as Route} className="pn-a">
                 <span className="mono mute">Previous project</span>

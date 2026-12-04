@@ -75,9 +75,9 @@ export function ProjectStatus({ slug, label, description }: { slug: string; labe
 /* --------------------------------------------------------------- the frame */
 
 /** Ruled facts beside a page title, drawn from what the page already loaded. */
-export function Facts({ rows }: { rows: [React.ReactNode, React.ReactNode][] }) {
+export function Facts({ rows, fold }: { rows: [React.ReactNode, React.ReactNode][]; fold?: boolean }) {
   return (
-    <dl className="facts">
+    <dl className="facts" data-fold={fold ? "" : undefined}>
       {rows.map(([term, value], index) => (
         <div key={index}>
           <dt>{term}</dt>
@@ -99,6 +99,7 @@ export function PageHead({
   facts,
   crumb,
   markdown,
+  fold,
   children,
 }: {
   title: React.ReactNode;
@@ -107,6 +108,8 @@ export function PageHead({
   crumb?: React.ReactNode;
   /** The page's path, whose `.md` twin the chips under the title open. */
   markdown?: string;
+  /** The facts as one muted line on a phone, where they would be four rows. */
+  fold?: string;
   children?: React.ReactNode;
 }) {
   return (
@@ -122,7 +125,8 @@ export function PageHead({
       </div>
       {facts && facts.length > 0 && (
         <div data-fh-enter="">
-          <Facts rows={facts} />
+          <Facts rows={facts} fold={Boolean(fold)} />
+          {fold && <p className="facts-line">{fold}</p>}
         </div>
       )}
     </section>

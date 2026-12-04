@@ -65,7 +65,7 @@ jobs:
       # read from git, not from the push event. The commit CI passed, not
       # main's tip: by the time CI finishes, main may already be ahead, and the
       # tag has to land on what was checked.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0

@@ -1,4 +1,4 @@
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import { AdminDatePicker } from "@/components/admin/controls/date-picker";
@@ -6,6 +6,8 @@ import { AdminSelect } from "@/components/admin/controls/select";
 import { Field } from "@/components/admin/field";
 import { RecordFields } from "@/components/admin/record-fields";
 import { useActionSubmit } from "@/components/admin/use-action-submit";
+import { useUnsavedGuard } from "@/components/admin/use-unsaved-guard";
+import { ConfirmDialogProvider } from "@/components/providers/confirm-dialog";
 import { recordVersion } from "@/lib/admin/record-version";
 
 /*
@@ -19,6 +21,10 @@ const ORGS = [
   { value: "b", label: "Beta" },
   { value: "c", label: "Gamma" },
 ];
+
+// Stands in for the loading bar, which counts every anchor click it sees in document capture.
+window.__barStarts = 0;
+document.addEventListener("click", (event) => { if (event.target.closest?.("a[href]")) window.__barStarts += 1; }, true);
 
 window.__posts = { fixed: [], control: [], keyed: [], unkeyed: [] };
 
@@ -107,11 +113,32 @@ function Record({ id, keyed }) {
   );
 }
 
+/*
+ * The unsaved-changes guard on the real RecordFields, inside the real confirm
+ * provider, with an in-page link to somewhere else. Only a link is clicked: the
+ * stubbed router records pushes, and an unintercepted click is stopped by the
+ * page's own handler so the harness never navigates away.
+ */
+function Guarded() {
+  const formRef = useRef(null);
+  const version = useMemo(() => recordVersion(OLD, {}), []);
+  useUnsavedGuard(formRef, version, { disabled: false });
+  return (
+    <form id="guarded" ref={formRef} onSubmit={(event) => event.preventDefault()}>
+      <RecordFields key={version} fieldsets={FIELDSETS} inlines={[]} inlineRows={{}} values={OLD} fieldErrors={{}} locked={false} />
+      <a id="elsewhere" href="/elsewhere" onClick={(event) => { event.preventDefault(); window.__clicks = (window.__clicks || 0) + 1; }}>
+        Elsewhere
+      </a>
+    </form>
+  );
+}
+
 createRoot(document.getElementById("root")).render(
-  <>
+  <ConfirmDialogProvider>
     <Probe id="fixed" guarded />
     <Probe id="control" guarded={false} />
     <Record id="keyed" keyed />
     <Record id="unkeyed" keyed={false} />
-  </>,
+    <Guarded />
+  </ConfirmDialogProvider>,
 );

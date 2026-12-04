@@ -8,6 +8,7 @@ import { useActionState, useEffect, useMemo, useRef, useTransition } from "react
 import type { ClientInline, InlineRow } from "@/components/admin/inline-editor";
 import { RecordFields } from "@/components/admin/record-fields";
 import { useActionSubmit } from "@/components/admin/use-action-submit";
+import { useUnsavedGuard } from "@/components/admin/use-unsaved-guard";
 import { useConfirm } from "@/components/providers/confirm-dialog";
 import { deleteRecord, saveRecord, type SaveResult } from "@/lib/actions/admin";
 import type { ClientFieldset, FormValues } from "@/lib/admin/form";
@@ -162,9 +163,11 @@ export function RecordForm({
    */
   const locked = busy || !canSave;
   const version = useMemo(() => recordVersion(values, inlineRows), [values, inlineRows]);
+  const formRef = useRef<HTMLFormElement>(null);
+  useUnsavedGuard(formRef, version, { disabled: busy || !canSave });
 
   return (
-    <form action={action} onSubmit={onSubmit} className="space-y-12">
+    <form ref={formRef} action={action} onSubmit={onSubmit} className="space-y-12">
       {/* Keyed on the stored data, never the form: the controls seed their state
           once, so a revalidated record has to remount them -- while the form,
           its action state and the "Saved." toast must not remount with them. */}

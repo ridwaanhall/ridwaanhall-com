@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ContactForm } from "@/components/foothill/contact-form";
 import { CopyButton } from "@/components/foothill/controls";
 import { EmailOff } from "@/components/foothill/email-off";
-import { Icon, type IconName } from "@/components/foothill/icons";
+import { Icon } from "@/components/foothill/icons";
 import { MAIN } from "@/components/foothill/layout";
 import { PageMotion } from "@/components/foothill/motion";
 import { PageHead } from "@/components/foothill/ui";
@@ -13,28 +13,13 @@ import { contactSeo } from "@/lib/seo/data";
 import { buildMetadata } from "@/lib/seo/metadata";
 import { contactSchemas } from "@/lib/seo/schemas-for-page";
 import { bareUrl, basedIn, socialLinks } from "@/lib/site/display";
+import { DONATE_ICON, SOCIAL_ICON } from "@/lib/site/link-icons";
 
 export async function generateMetadata(): Promise<Metadata> {
   const about = await getAboutData();
   if (!about) return {};
   return buildMetadata(contactSeo(), about);
 }
-
-const SOCIAL_ICON: Record<string, IconName> = {
-  GitHub: "github",
-  LinkedIn: "linkedin",
-  X: "xlogo",
-  Instagram: "instagram",
-  Medium: "medium",
-  RoneAI: "globe",
-};
-
-const DONATE_ICON: Record<string, IconName> = {
-  "GitHub Sponsors": "heart",
-  "Buy Me a Coffee": "coffee",
-  Sociabuzz: "gift",
-  Saweria: "gift",
-};
 
 export default async function ContactPage() {
   const about = await getAboutData();

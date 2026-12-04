@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { auth } from "@/auth";
+import { grantFromRow, grantRowSelect } from "@/lib/auth/grants";
 import type { AdminActor, Grants } from "@/lib/auth/permissions";
 import { db } from "@/lib/db/client";
 import { account, adminAccess } from "@/lib/db/app-schema";
@@ -112,24 +113,13 @@ export const getStaffUser = cache(async function getStaffUser(): Promise<StaffUs
  */
 async function grantsFor(accountId: string): Promise<Grants> {
   const rows = await db
-    .select({
-      key: adminAccess.modelKey,
-      view: adminAccess.canView,
-      add: adminAccess.canAdd,
-      change: adminAccess.canChange,
-      delete: adminAccess.canDelete,
-    })
+    .select(grantRowSelect)
     .from(adminAccess)
     .where(eq(adminAccess.accountId, accountId));
 
   const grants: Grants = {};
   for (const row of rows) {
-    grants[row.key] = {
-      view: row.view,
-      add: row.add,
-      change: row.change,
-      delete: row.delete,
-    };
+    grants[row.key] = grantFromRow(row);
   }
   return grants;
 }

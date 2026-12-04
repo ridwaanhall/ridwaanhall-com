@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { auth } from "@/auth";
 import { Guestbook } from "@/components/foothill/guestbook";
 import { MAIN } from "@/components/foothill/layout";
 import { MarkdownChips } from "@/components/foothill/markdown";
@@ -9,7 +8,7 @@ import { PageMotion } from "@/components/foothill/motion";
 import { Bar, InlineSkeleton, RowSkeleton } from "@/components/foothill/skeleton";
 import { Facts } from "@/components/foothill/ui";
 import { JsonLdScript } from "@/components/seo/json-ld";
-import { getUserProfile } from "@/lib/auth/profile";
+import { getViewer } from "@/lib/auth/viewer";
 import { getAboutData } from "@/lib/data/about";
 import { getThread } from "@/lib/data/guestbook";
 import type { Thread, ThreadMessage } from "@/lib/data/guestbook-tree";
@@ -84,9 +83,7 @@ async function ThreadFacts() {
 }
 
 async function Panel() {
-  const session = await auth();
-  const viewerId = session?.user?.id;
-  const [thread, profile] = await Promise.all([getThread(), viewerId ? getUserProfile(viewerId) : Promise.resolve(null)]);
+  const [thread, profile] = await Promise.all([getThread(), getViewer()]);
 
   return (
     <Guestbook

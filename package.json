@@ -38,19 +38,19 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/node": "20.19.43",
+    "@types/node": "26.6.11",
     "@types/pg": "^8.23.1",
     "@types/react": "19.3.0",
     "@types/react-dom": "^19",
     "@types/sanitize-html": "^2.16.1",
-    "dotenv": "^17.4.2",
-    "eslint": "^9",
+    "dotenv": "^18.0.10",
+    "eslint": "^10",
     "eslint-config-next": "16.4.6",
     "playwright": "^1.62.1",
     "postcss": "^8.5.26",
     "tailwindcss": "^4",
     "tsx": "^4.23.12",
-    "typescript": "^5"
+    "typescript": "^7"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,

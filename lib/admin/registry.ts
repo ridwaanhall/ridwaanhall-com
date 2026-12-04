@@ -203,6 +203,15 @@ export type AdminEntry = {
    * nobody can ever tick is a question that should not have been asked.
    */
   superuserOnly?: true;
+  /**
+   * Nothing is written through this screen, by anybody.
+   *
+   * `permits` refuses add, change and delete on it whoever asks, superuser
+   * included -- the role answers yes to everything this application can do,
+   * and rewriting the change history is not one of those things. The change
+   * history is the one screen like this.
+   */
+  readOnly?: true;
 };
 
 export const ADMIN_ENTRIES: AdminEntry[] = [
@@ -355,6 +364,23 @@ export const ADMIN_ENTRIES: AdminEntry[] = [
     labelPlural: "Public access",
     group: "Access",
     blurb: "Who may comment and post to the guestbook. Every account has a row.",
+  },
+  /*
+   * Every admin write, newest first, kept forever. `superuserOnly` because it
+   * names who changed what on every screen, including the ones a staff account
+   * cannot open; `readOnly` because a record of changes that can itself be
+   * changed records nothing. `custom`: its record page is a before/after table
+   * over one row's `changes`, which no form descriptor describes.
+   */
+  {
+    key: "history",
+    label: "Change",
+    labelPlural: "Change history",
+    group: "Access",
+    custom: true,
+    superuserOnly: true,
+    readOnly: true,
+    blurb: "Every save, delete and access change made in here, newest first.",
   },
 
   {

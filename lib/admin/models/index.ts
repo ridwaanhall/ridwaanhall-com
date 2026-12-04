@@ -23,6 +23,7 @@ import {
   skillList,
 } from "@/lib/admin/models/about";
 import { accessList } from "@/lib/admin/models/access";
+import { historyList } from "@/lib/admin/models/history";
 import { blogPostForm, blogPostList } from "@/lib/admin/models/blog";
 import { commentForm, commentList } from "@/lib/admin/models/comments";
 import {
@@ -135,6 +136,8 @@ const MODELS: AdminListModel<never>[] = [
   // access -- the one list with no form beside it. Its record page is the
   // permission matrix, which is not a form over a table; see the descriptor.
   accessList,
+  // the change history -- the other list with no form, and written by nobody.
+  historyList,
   // settings -- the vocabularies every dropdown above is drawn from
   categoryList,
   tagList,

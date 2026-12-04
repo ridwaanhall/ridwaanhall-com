@@ -54,11 +54,15 @@ export async function mediaIdForKey(key: string, executor: Executor = db): Promi
 }
 
 /** Storage keys for a set of asset ids, for showing what a record currently holds. */
-export async function keysForMediaIds(ids: string[]): Promise<Map<string, string>> {
+export async function keysForMediaIds(
+  ids: string[],
+  /** A transaction, when the read has to happen under its lock -- see `saveRecord`. */
+  executor: Executor = db,
+): Promise<Map<string, string>> {
   const wanted = ids.filter(Boolean);
   if (wanted.length === 0) return new Map();
 
-  const rows = await db
+  const rows = await executor
     .select({ id: mediaAsset.id, storageKey: mediaAsset.storageKey })
     .from(mediaAsset)
     .where(inArray(mediaAsset.id, wanted));
@@ -67,9 +71,12 @@ export async function keysForMediaIds(ids: string[]): Promise<Map<string, string
 }
 
 /** One id's key, or `""`. */
-export async function keyForMediaId(id: string | null | undefined): Promise<string> {
+export async function keyForMediaId(
+  id: string | null | undefined,
+  executor: Executor = db,
+): Promise<string> {
   if (!id) return "";
-  return (await keysForMediaIds([id])).get(id) ?? "";
+  return (await keysForMediaIds([id], executor)).get(id) ?? "";
 }
 
 /**

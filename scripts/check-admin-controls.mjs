@@ -30,7 +30,7 @@
  *   npx tsx --conditions=react-server scripts/check-admin-controls.mjs [base]
  */
 import { readFileSync } from "node:fs";
-import { baseUrl, cookieScope, mintSession, reporter, sessionCookieName } from "./harness.mjs";
+import { baseUrl, cookieScope, mintSession, purgeChangeHistory, reporter, sessionCookieName } from "./harness.mjs";
 
 import { config } from "dotenv";
 
@@ -46,6 +46,8 @@ const { eq, sql } = await import("drizzle-orm");
 
 /** Distinctive enough that a leftover row is obviously this script's. */
 const MARK = `zz-admin-controls-${Date.now()}`;
+/** Ids of the skills this run created, for removing their change-history rows. */
+const historyIds = new Set();
 
 const BASE = baseUrl();
 const COOKIE = sessionCookieName(BASE);
@@ -539,6 +541,7 @@ try {
       .from(skill)
       .where(eq(skill.name, `${MARK} Skill`));
 
+    if (row) historyIds.add(row.id);
     check("and the form still posts and saves", Boolean(row), row ? `#${row.id}` : "no row");
     check(
       "with the value the select was set to",
@@ -558,9 +561,11 @@ try {
   // Whatever failed above, nothing this script made is left behind.
   const leftover = await db.select({ id: skill.id }).from(skill).where(eq(skill.name, `${MARK} Skill`));
   for (const row of leftover) {
+    historyIds.add(row.id);
     await db.delete(skill).where(eq(skill.id, row.id));
     console.log(`  ..    cleaned up skill #${row.id}`);
   }
+  await purgeChangeHistory(pool, historyIds, check);
   await pool.end();
 }
 

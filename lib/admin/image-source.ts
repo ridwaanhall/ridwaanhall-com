@@ -84,3 +84,17 @@ export function imageSourceFor({
 
   return { kind: "untouched" };
 }
+
+/**
+ * The storage keys among a set of parsed values, for the named image fields.
+ *
+ * An image field's value is a key once `applyImageFields` has stored its
+ * bytes, `null` when it was cleared, and absent when untouched -- so only a
+ * non-empty string is a file. `saveRecord` hands these to the cleanup when its
+ * transaction rolls back, since nothing will ever name them.
+ */
+export function imageKeysIn(values: Record<string, unknown>, imageFieldNames: readonly string[]): string[] {
+  return imageFieldNames
+    .map((name) => values[name])
+    .filter((value): value is string => typeof value === "string" && value !== "");
+}

@@ -208,6 +208,50 @@ importing the database — `lib/admin/models/` is imported by the check harnesse
 and a descriptor that opened a connection would do so every time one of them
 read a form's shape.
 
+## Every admin write leaves a row in the change history
+
+`app.admin_change` holds one row per save, delete and access change, **kept
+forever**, and `/admin/history` lists them newest first. That screen is
+`superuserOnly` (it names who changed what on screens a staff account cannot
+open, so it is never grantable) and `readOnly`, a registry flag that makes
+`permits` refuse add, change and delete on it to everybody, superuser
+included. It is `custom` like Access: a list descriptor
+(`lib/admin/models/history.ts`) and a detail page under `app/admin/history/`
+that draws one row's `changes` as a before/after table.
+
+**The row is written inside the transaction of the write it describes**, via
+`recordChange` (`lib/admin/change-log-write.ts`) on `tx`. A save that rolls
+back logs nothing, and a log insert that fails fails the save; that is
+deliberate. `saveRecord` logs `add`, and `change` only when the diff is not
+empty. `deleteWithChildren` logs `delete` under the parent's lock. `saveAccess`
+logs `access` against the account, unless nothing moved. The actor is named by
+display name or username, never by email.
+
+What goes in `changes` is decided in one pure module, `lib/admin/change-log.ts`,
+over the form's declared fields only:
+
+- **Redacted to a bare "(changed)"**: any field of kind `email`, any whose name
+  reads as a credential, any marked `logRedact: true` on its descriptor (a
+  comment's body and a guestbook message: readers' own words are not kept
+  forever), any with a `display` (it loads a person's username), on every
+  action including create, and every field on a model in `REDACTED_MODELS`
+  (the Users screen, which is other people's addresses and identities).
+- **Text over 200 characters** is stored as its length and sha256, never as the
+  text.
+- **Images** are stored as their storage key, never a URL. A many-to-many is
+  stored as a sorted set. An inline is stored as counts (added, removed,
+  changed, reordered), never its rows.
+- A delete keeps the record's label and slug only, and nothing at all for the
+  models in `NO_DELETE_SNAPSHOT` (users, comments, guestbook messages, public
+  access), whose labels are a person or a reader's words.
+- Harnesses remove the rows their own `zz-` records produced; see
+  `scripts/CLAUDE.md`.
+
+Not logged: image description edits that change nothing else, the grant seed
+`afterSave` writes for a new staff account (outside the transaction), and the
+public-site moderation actions and backup restore in `lib/actions/` (not
+admin transactions; a restore replaces this table too).
+
 ## A grant is not a cascade
 
 A superuser answers yes to every question *this application* asks. A foreign key
@@ -350,6 +394,32 @@ should write twice.
   delete is in flight, and **the back and forward buttons are not intercepted** --
   the App Router has no reliable API for it. `check-form-reset.mjs` proves it
   offline, including a drawn select and `beforeunload`.
+- **A save from a stale form is refused, not merged.** `RecordForm` posts
+  `recordVersion(values, inlineRows)` as a hidden `__version` (outside the
+  keyed fields, server-rendered so a pre-hydration post carries it), and
+  `saveRecord` on an update first locks the row `for update` inside its
+  transaction, then recomputes the version with the record screen's own loaders
+  (`loadStoredRecord`, which passes an executor down to `loadFormValues`,
+  `loadInlineRows` and the media lookups) run on `tx`, so the read happens under
+  the lock rather than racing the write. A mismatch rolls back and answers
+  "This record changed since you opened it..." with no row data; a post with
+  no version is refused the same way, because only a hand-made one lacks it. The
+  access matrix does the same over `accessVersion(isSuperuser, grants)`,
+  computed by the page and rechecked by `saveAccess` under a lock on the
+  account row, which is what stops a second owner's stale tab re-granting a
+  removed grant. An unlocked pre-check against the already-loaded stored record
+  refuses a stale form before any upload or link fetch; the locked one decides.
+  A rolled-back save hands the keys it uploaded to `deleteUnreferenced`, and
+  `deleteWithChildren` locks the parent before its children, the same order a
+  save takes. The no-op check still runs outside the transaction.
+  `lib/admin/record-version.ts` holds the pure halves and its tests.
+- **Ctrl+S or Cmd+S saves through `requestSubmit()`, never by calling the
+  action.** `useSaveShortcut` (`components/admin/use-save-shortcut.ts`, used by
+  `RecordForm` and `AccessMatrix`) takes the Save button's path, so the
+  browser's `required` check, `useActionSubmit` and the hidden version all
+  come along. It stands down while a modal is open, while a save is in flight,
+  and when focus is in another form or outside the admin's main area.
+  `check-form-reset.mjs` proves it posts what a click posts, once.
 - **The datetime control is Jakarta time on both sides**, drawn by
   `toAdminLocalInput` and read back by `fromAdminLocalInput`. "Local" meant the
   server's zone while rendering and parsing and the reader's while hydrating,

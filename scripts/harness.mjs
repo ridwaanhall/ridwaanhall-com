@@ -118,3 +118,30 @@ export function pgPool(max = 2, ...names) {
 export function pgClient(...names) {
   return new pg.Client(connection(...(names.length ? names : ["STORAGE_POSTGRES_URL_NON_POOLING"])));
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Remove the change-history rows a harness's own `zz-` records produced, then
+ * prove they are gone.
+ *
+ * `app.admin_change` is kept forever, and every save, delete and access change
+ * made through the admin writes one -- including a harness's. Rows about a
+ * record the harness *created* describe nothing real once that record is
+ * deleted, so they go. **By the exact ids captured, never by pattern**: a
+ * `like` over a table kept forever is one typo from erasing real history.
+ * Rows produced by snapshot-and-restore of a real record stay; those were
+ * true live writes.
+ *
+ * `pool` is any `pg` pool or client (`lib/db/client.ts`'s, or `pgPool()`).
+ */
+export async function purgeChangeHistory(pool, ids, check) {
+  const keys = [...new Set([...ids].map(String))].filter((id) => UUID.test(id));
+  if (keys.length === 0) return;
+  await pool.query("delete from app.admin_change where record_id = any($1::uuid[])", [keys]);
+  const { rows } = await pool.query(
+    "select count(*)::int as n from app.admin_change where record_id = any($1::uuid[])",
+    [keys],
+  );
+  check("cleanup: this run's change-history rows are gone", rows[0].n === 0, `${rows[0].n} left of ${keys.length} records`);
+}

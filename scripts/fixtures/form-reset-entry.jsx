@@ -6,9 +6,10 @@ import { AdminSelect } from "@/components/admin/controls/select";
 import { Field } from "@/components/admin/field";
 import { RecordFields } from "@/components/admin/record-fields";
 import { useActionSubmit } from "@/components/admin/use-action-submit";
+import { useSaveShortcut } from "@/components/admin/use-save-shortcut";
 import { useUnsavedGuard } from "@/components/admin/use-unsaved-guard";
-import { ConfirmDialogProvider } from "@/components/providers/confirm-dialog";
-import { recordVersion } from "@/lib/admin/record-version";
+import { ConfirmDialogProvider, useConfirm } from "@/components/providers/confirm-dialog";
+import { recordVersion, VERSION_FIELD } from "@/lib/admin/record-version";
 
 /*
  * Two forms built the way the admin's are, differing in exactly one prop.
@@ -26,7 +27,8 @@ const ORGS = [
 window.__barStarts = 0;
 document.addEventListener("click", (event) => { if (event.target.closest?.("a[href]")) window.__barStarts += 1; }, true);
 
-window.__posts = { fixed: [], control: [], keyed: [], unkeyed: [] };
+window.__posts = { fixed: [], control: [], keyed: [], unkeyed: [], shortcut: [] };
+
 
 function Probe({ id, guarded }) {
   const [org, setOrg] = useState("c");
@@ -133,6 +135,37 @@ function Guarded() {
   );
 }
 
+/*
+ * Ctrl/Cmd+S, wired the way RecordForm wires it: the real RecordFields, the
+ * hidden version input, useActionSubmit and useSaveShortcut on one form. The
+ * harness compares what the shortcut posts with what the Save button posts, and
+ * opens the real confirm dialog to prove the shortcut stands down behind it.
+ */
+function Shortcut() {
+  const formRef = useRef(null);
+  const confirm = useConfirm();
+  const [, action] = useActionState(async (previous, data) => {
+    await Promise.resolve();
+    window.__posts.shortcut.push(JSON.stringify(Array.from(data.entries())));
+    return previous + 1;
+  }, 0);
+  const onSubmit = useActionSubmit(action);
+  const version = useMemo(() => recordVersion(OLD, {}), []);
+  useSaveShortcut(formRef, { disabled: false });
+  return (
+    <form id="shortcut" ref={formRef} action={action} onSubmit={onSubmit}>
+      <input type="hidden" name={VERSION_FIELD} value={version} />
+      <RecordFields key={version} fieldsets={FIELDSETS} inlines={[]} inlineRows={{}} values={OLD} fieldErrors={{}} locked={false} />
+      <button type="button" data-ask onClick={() => void confirm({ title: "Shortcut probe", label: "Go" })}>
+        Ask
+      </button>
+      <button type="submit" data-save>
+        Save
+      </button>
+    </form>
+  );
+}
+
 createRoot(document.getElementById("root")).render(
   <ConfirmDialogProvider>
     <Probe id="fixed" guarded />
@@ -140,5 +173,6 @@ createRoot(document.getElementById("root")).render(
     <Record id="keyed" keyed />
     <Record id="unkeyed" keyed={false} />
     <Guarded />
+    <Shortcut />
   </ConfirmDialogProvider>,
 );

@@ -8,11 +8,12 @@ import { useActionState, useEffect, useMemo, useRef, useTransition } from "react
 import type { ClientInline, InlineRow } from "@/components/admin/inline-editor";
 import { RecordFields } from "@/components/admin/record-fields";
 import { useActionSubmit } from "@/components/admin/use-action-submit";
+import { useSaveShortcut } from "@/components/admin/use-save-shortcut";
 import { useUnsavedGuard } from "@/components/admin/use-unsaved-guard";
 import { useConfirm } from "@/components/providers/confirm-dialog";
 import { deleteRecord, saveRecord, type SaveResult } from "@/lib/actions/admin";
 import type { ClientFieldset, FormValues } from "@/lib/admin/form";
-import { recordVersion } from "@/lib/admin/record-version";
+import { recordVersion, VERSION_FIELD } from "@/lib/admin/record-version";
 import { notify } from "@/lib/notify";
 import { startPageLoading } from "@/lib/utils/page-loading";
 import { ERROR_NOTE, PRIMARY_BUTTON, QUIET_BUTTON, SAVE_BAR } from "@/components/admin/control-classes";
@@ -165,9 +166,16 @@ export function RecordForm({
   const version = useMemo(() => recordVersion(values, inlineRows), [values, inlineRows]);
   const formRef = useRef<HTMLFormElement>(null);
   useUnsavedGuard(formRef, version, { disabled: busy || !canSave });
+  useSaveShortcut(formRef, { disabled: busy || !canSave });
 
   return (
     <form ref={formRef} action={action} onSubmit={onSubmit} className="space-y-12">
+      {/* The data this form was drawn from. `saveRecord` recomputes it under a
+          row lock and refuses the save when the record has moved on since, so
+          a second tab cannot silently write back what it was shown. Outside
+          `RecordFields` and server-rendered, so a post before hydration carries
+          it too; only an update is compared. */}
+      {id !== null && <input type="hidden" name={VERSION_FIELD} value={version} />}
       {/* Keyed on the stored data, never the form: the controls seed their state
           once, so a revalidated record has to remount them -- while the form,
           its action state and the "Saved." toast must not remount with them. */}

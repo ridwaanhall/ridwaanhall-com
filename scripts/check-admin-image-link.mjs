@@ -41,7 +41,7 @@
  *   npx tsx --conditions=react-server scripts/check-admin-image-link.mjs [base]
  */
 import { config } from "dotenv";
-import { baseUrl, cookieScope, mintSession, reporter, sessionCookieName } from "./harness.mjs";
+import { baseUrl, cookieScope, mintSession, purgeChangeHistory, reporter, sessionCookieName } from "./harness.mjs";
 
 config({ path: ".env.local", quiet: true });
 config({ path: ".env", quiet: true });
@@ -459,6 +459,7 @@ try {
   }
   check("every row this run created is gone", remaining.length === 0, remaining.join(", "));
   check("and no object it created failed to clean up", cleanup.failed.length === 0, cleanup.failed.join(", "));
+  await purgeChangeHistory(pool, createdOrgs, check);
 
   await pool.end();
 }

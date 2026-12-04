@@ -55,9 +55,11 @@ function inlineWhere(inline: AdminInline, parentId: string) {
 export async function loadInlineRows(
   inline: AdminInline,
   parentId: string,
+  /** A transaction, when the read has to happen under its lock -- see `loadFormValues`. */
+  executor: Executor = db,
 ): Promise<InlineRow[]> {
   const shape = Object.fromEntries(inline.fields.map((field) => [field.name, field.column]));
-  const rows = (await db
+  const rows = (await executor
     .select({ ...shape, [INLINE_ID]: inline.pk })
     .from(inline.table)
     .where(inlineWhere(inline, parentId))
@@ -104,7 +106,7 @@ export async function loadInlineRows(
         .map((field) => row[field.name])
         .filter((value): value is string => typeof value === "string" && value !== ""),
     );
-    const keys = await keysForMediaIds(ids);
+    const keys = await keysForMediaIds(ids, executor);
     for (const row of mapped) {
       for (const field of pictures) {
         const stored = row[field.name];

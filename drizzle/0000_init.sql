@@ -892,6 +892,33 @@ CREATE TABLE "app"."patch_note_entry" (
 );--> statement-breakpoint
 
 -- ---------------------------------------------------------------------------
+-- Admin change history
+-- ---------------------------------------------------------------------------
+--
+-- One row per add, change, delete or access edit made through the admin, kept
+-- forever: there is no retention job, by the owner's decision. Append-only by
+-- design -- the application inserts and reads, and nothing updates or deletes
+-- a row here.
+--
+-- `actor_id` is SET NULL rather than CASCADE because the history outlives the
+-- account that wrote it; `actor_label` is the name captured at write time, so
+-- a row still says who once the account is gone. `model_key` is a registry key
+-- from lib/admin/registry.ts, like `admin_access.model_key`, and for the same
+-- reason carries no foreign key. `record_id` is nullable for screens whose
+-- record is not keyed by a uuid.
+CREATE TABLE "app"."admin_change" (
+    "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    "at" timestamptz NOT NULL DEFAULT now(),
+    "actor_id" uuid REFERENCES "app"."account"("id") ON DELETE SET NULL,
+    "actor_label" text NOT NULL DEFAULT '',
+    "model_key" text NOT NULL,
+    "record_id" uuid,
+    "action" text NOT NULL,
+    "changes" jsonb NOT NULL DEFAULT '{}'::jsonb,
+    CONSTRAINT "admin_change_action_check" CHECK ("action" IN ('add', 'change', 'delete', 'access'))
+);--> statement-breakpoint
+
+-- ---------------------------------------------------------------------------
 -- Indexes on the columns the site actually filters and orders by
 -- ---------------------------------------------------------------------------
 
@@ -915,6 +942,10 @@ CREATE INDEX "application_status_idx" ON "app"."application" ("status_id");--> s
 CREATE INDEX "admin_access_account_idx" ON "app"."admin_access" ("account_id");--> statement-breakpoint
 CREATE INDEX "patch_note_released_idx" ON "app"."patch_note" ("is_published", "released_at" DESC);--> statement-breakpoint
 CREATE INDEX "patch_note_entry_note_idx" ON "app"."patch_note_entry" ("patch_note_id", "position");--> statement-breakpoint
+-- The history screen lists newest first; a record's own history filters on
+-- the screen and the row together.
+CREATE INDEX "admin_change_at_idx" ON "app"."admin_change" ("at" DESC);--> statement-breakpoint
+CREATE INDEX "admin_change_record_idx" ON "app"."admin_change" ("model_key", "record_id");--> statement-breakpoint
 
 -- ---------------------------------------------------------------------------
 -- Row Level Security, on every table, with no policies

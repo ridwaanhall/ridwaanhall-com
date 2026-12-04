@@ -1,9 +1,10 @@
 "use client";
 
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 
-import { Disclosure, SPRING } from "@/components/foothill/controls";
+import { SPRING } from "@/components/foothill/controls";
+import { Icon } from "@/components/foothill/icons";
 import { notify } from "@/lib/notify";
 
 type Entry = { id: string; label: string };
@@ -12,10 +13,11 @@ const LINK_PATH =
   "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7";
 
 /**
- * A post's contents: beside the text on a wide screen, folded above it on a
- * phone. The marker slides to the section being read.
+ * A post's contents, drawn where the width allows: a ruled list in the rail
+ * beside the text, or a scrolling row of pills under the head. The marker (or
+ * the inked pill) follows the section being read.
  */
-export function PostContents({ entries }: { entries: Entry[] }) {
+export function PostContents({ entries, variant = "rail" }: { entries: Entry[]; variant?: "rail" | "chips" }) {
   const [current, setCurrent] = useState(entries[0]?.id ?? "");
   const reduce = useReducedMotion();
 
@@ -39,42 +41,157 @@ export function PostContents({ entries }: { entries: Entry[] }) {
     history.replaceState(null, "", `#${id}`);
   };
 
-  const list = (group: string) => (
-    <LayoutGroup id={group}>
-      {entries.map(({ id, label }) => (
-        <a key={id} href={`#${id}`} className={current === id ? "on" : undefined} onClick={go(id)}>
-          {current === id && <motion.span className="mark" layoutId={`${group}-mark`} transition={SPRING} />}
-          {label}
-        </a>
-      ))}
-    </LayoutGroup>
-  );
+  if (variant === "chips") {
+    return (
+      <nav className="bd-chips" aria-label="On this page">
+        {entries.map(({ id, label }) => (
+          <a key={id} href={`#${id}`} data-on={current === id ? "true" : undefined} aria-current={current === id ? "location" : undefined} onClick={go(id)}>
+            {label}
+          </a>
+        ))}
+      </nav>
+    );
+  }
 
   return (
-    <>
-      <div className="ptoc-m">
-        <Disclosure
-          label={
-            <span style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
-              <span>On this page</span>
-              <span className="mono mute">{entries.length}</span>
-            </span>
-          }
-        >
-          <nav className="ptoc" aria-label="On this page">
-            {list("ptoc-m")}
-          </nav>
-        </Disclosure>
-      </div>
-      <aside className="ptoc-d">
-        <nav className="ptoc" aria-label="On this page">
-          <span className="mono mute" style={{ padding: "0 12px 8px", fontSize: 12 }}>
-            On this page
-          </span>
-          {list("ptoc-d")}
-        </nav>
-      </aside>
-    </>
+    <nav className="bd-toc" aria-label="On this page">
+      <LayoutGroup id="bd-toc">
+        {entries.map(({ id, label }) => (
+          <a key={id} href={`#${id}`} data-on={current === id ? "true" : undefined} aria-current={current === id ? "location" : undefined} onClick={go(id)}>
+            {current === id && <motion.span className="bd-mark" layoutId="bd-toc-mark" transition={SPRING} />}
+            {label}
+          </a>
+        ))}
+      </LayoutGroup>
+    </nav>
+  );
+}
+
+/** One square icon button that copies the link to the post. */
+export function ShareCopy({ url }: { url: string }) {
+  return (
+    <button
+      type="button"
+      className="bd-ib"
+      aria-label="Copy link"
+      title="Copy link"
+      onClick={() =>
+        navigator.clipboard?.writeText(url).then(
+          () => notify("Link copied", "success"),
+          () => notify("The clipboard is not available here", "error"),
+        )
+      }
+    >
+      <Icon name="link" />
+    </button>
+  );
+}
+
+/**
+ * The phone's floating bar: Contents (a sheet of the section links) and Share
+ * (the system sheet where there is one, the link copied where there is not).
+ * It leaves once the end of the article has gone above the viewport, so it
+ * never sits over the comments, the related posts or the footer.
+ */
+export function PostBar({ entries, url, title }: { entries: Entry[]; url: string; title: string }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [gone, setGone] = useState(false);
+  const reduce = useReducedMotion();
+
+  useEffect(() => {
+    const end = bar.current?.closest("main")?.querySelector("[data-bd-end]");
+    if (!end) return;
+    const observer = new IntersectionObserver(
+      ([seen]) => setGone(!seen.isIntersecting && seen.boundingClientRect.top < 0),
+      { threshold: 0 },
+    );
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, []);
+
+  // A bar that has left takes its sheet with it.
+  const shown = open && !gone;
+  useEffect(() => {
+    if (!shown) return;
+    sheet.current?.querySelector("a")?.focus();
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      opener.current?.focus();
+    };
+    const away = (event: PointerEvent) => {
+      if (!bar.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", away);
+    return () => {
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("pointerdown", away);
+    };
+  }, [shown]);
+
+  const go = (id: string) => (event: React.MouseEvent) => {
+    event.preventDefault();
+    setOpen(false);
+    const target = document.getElementById(id);
+    if (!target) return;
+    window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - 90, behavior: reduce ? "auto" : "smooth" });
+    history.replaceState(null, "", `#${id}`);
+  };
+
+  const share = async () => {
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title, url });
+      } catch {
+        /* dismissed */
+      }
+      return;
+    }
+    navigator.clipboard?.writeText(url).then(
+      () => notify("Link copied", "success"),
+      () => notify("The clipboard is not available here", "error"),
+    );
+  };
+
+  return (
+    <div className="bd-bar" ref={bar} data-gone={gone ? "true" : undefined}>
+      <AnimatePresence>
+        {shown && (
+          <motion.div
+            key="sheet"
+            ref={sheet}
+            id="bd-sheet"
+            className="bd-sheet"
+            role="dialog"
+            aria-label="On this page"
+            initial={reduce ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            transition={{ duration: 0.16 }}
+          >
+            {entries.map(({ id, label }) => (
+              <a key={id} href={`#${id}`} onClick={go(id)}>
+                {label}
+              </a>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {entries.length >= 2 && (
+        <button ref={opener} type="button" className="bd-bar-btn" aria-expanded={shown} aria-controls="bd-sheet" onClick={() => setOpen((v) => !v)}>
+          <Icon name="list" />
+          Contents
+        </button>
+      )}
+      <button type="button" className="bd-bar-btn" onClick={share}>
+        <Icon name="link" />
+        Share
+      </button>
+    </div>
   );
 }
 

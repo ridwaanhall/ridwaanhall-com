@@ -21,7 +21,7 @@ const BUCKET = process.env.SUPABASE_STORAGE_BUCKET ?? "media";
  * for whatever gets uploaded next; getting it right now is cheaper than
  * debugging one broken image later.
  */
-function quote(value: string): string {
+export function quote(value: string): string {
   return value.replace(/[^A-Za-z0-9_.\-~/]/g, (char) =>
     Array.from(new TextEncoder().encode(char))
       .map((byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`)

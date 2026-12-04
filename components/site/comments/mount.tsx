@@ -1,7 +1,6 @@
-import { auth } from "@/auth";
 import { Comments } from "@/components/foothill/comments";
 import { Bar, InlineSkeleton } from "@/components/foothill/skeleton";
-import { getUserProfile } from "@/lib/auth/profile";
+import { getViewer } from "@/lib/auth/viewer";
 import type { CommentTargetLabel } from "@/lib/data/comment-shapes";
 import { getCommentSection } from "@/lib/data/comments";
 
@@ -33,9 +32,7 @@ export async function CommentSectionFor({
   /** The detail page's slug, so an action knows what to revalidate. */
   slug: string;
 }) {
-  const session = await auth();
-  const viewerId = session?.user?.id;
-  const profile = viewerId ? await getUserProfile(viewerId) : null;
+  const profile = await getViewer();
 
   const viewer = profile
     ? { userId: profile.id, moderate: profile.can.moderateComments }

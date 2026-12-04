@@ -68,7 +68,7 @@ export function PostContents({ entries }: { entries: Entry[] }) {
       </div>
       <aside className="ptoc-d">
         <nav className="ptoc" aria-label="On this page">
-          <span className="mono mute" style={{ padding: "0 12px 8px", fontSize: 11.5 }}>
+          <span className="mono mute" style={{ padding: "0 12px 8px", fontSize: 12 }}>
             On this page
           </span>
           {list("ptoc-d")}

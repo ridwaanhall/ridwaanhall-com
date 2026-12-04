@@ -225,6 +225,27 @@ export function diffAccessForLog(
   return changes;
 }
 
+/**
+ * The screens a public-site moderation act is logged against: the registry keys
+ * of the guestbook and comments screens. Both are in `NO_DELETE_SNAPSHOT`, so a
+ * moderated delete records `{}` -- never the reader's words or name.
+ */
+export const MODERATION_MODELS = { message: "chat-message", comment: "comment" } as const;
+
+/**
+ * Whether a public-site act was moderation, and so belongs in the history.
+ *
+ * Asked of the capability, never the role: it was moderation when the actor was
+ * permitted *and* would not have been without the capability -- the same check
+ * the action makes, run again with the capability withdrawn. A reader deleting
+ * their own comment passes that second check, so it is theirs, not an admin
+ * act, and is not logged. Pinning and deleting a guestbook message are never an
+ * author's right, so for those the second answer is always `false`.
+ */
+export function isModeration(permitted: boolean, permittedWithoutCapability: boolean): boolean {
+  return permitted && !permittedWithoutCapability;
+}
+
 /** How a change row's actor is named: the display name, never the address. */
 export function actorLabelFor(actor: { fullName: string; username: string }): string {
   return actor.fullName.trim() || actor.username;

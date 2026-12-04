@@ -8,32 +8,15 @@
  * a heading called "Comments" cannot collide with the page's own sections.
  */
 
+import { decodeEntities, stripTags } from "./html-text";
+
 export type OutlineEntry = { id: string; label: string; level: 2 | 3 };
 
 const HEADING = /<(h[23])>([\s\S]*?)<\/\1>/g;
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " };
-
-/*
- * Repeated until nothing changes. One pass of this pattern happens to leave no
- * tag behind, but that is an argument about the regex; a loop to a fixed point
- * is complete by construction, and survives somebody changing the pattern.
- */
-function stripTags(html: string): string {
-  let previous: string;
-  let current = html;
-  do {
-    previous = current;
-    current = current.replace(/<[^>]*>/g, "");
-  } while (current !== previous);
-  return current;
-}
-
 function text(html: string): string {
-  return stripTags(html)
-    .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name: string) => ENTITIES[name])
-    .replace(/\s+/g, " ")
-    .trim();
+  // `&#x27;` was never decoded here; skipping it keeps every label and id as it was.
+  return decodeEntities(stripTags(html), ["&#x27;"]).replace(/\s+/g, " ").trim();
 }
 
 function slug(label: string): string {

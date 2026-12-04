@@ -39,6 +39,7 @@ npx tsx --conditions=react-server scripts/check-page-loading.mjs   # bar + skele
 npx tsx --conditions=react-server scripts/check-skeleton-shape.mjs # each skeleton vs its page
 npx tsx scripts/check-auth-adapter.mjs                 # Auth.js vs the live schema
 npx tsx scripts/check-comments.mjs                     # comment rules, rolled back
+npx tsx --conditions=react-server scripts/check-moderation-log.mjs  # pin/delete moderation reaches the history, own deletes do not (rolled back, purged by id)
 node scripts/check-drafts.mjs                           # a draft stays a draft
 node scripts/check-markdown.mjs                         # every page has a .md twin, no draft does
 npx tsx --conditions=react-server scripts/check-publish-reaches-page.mjs http://localhost:3002  # publish → page, no redeploy (needs `next build && next start -p 3002`)

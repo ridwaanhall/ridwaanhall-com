@@ -3,8 +3,8 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { auth } from "@/auth";
-import { getUserProfile } from "@/lib/auth/profile";
+import { deleteCommentIn } from "@/lib/actions/moderation";
+import { getViewer } from "@/lib/auth/viewer";
 import { commentsTooFast, lockPosting, SLOW_DOWN } from "@/lib/auth/throttle";
 import {
   canDeleteComment,
@@ -35,12 +35,14 @@ import { isUuid } from "@/lib/utils/uuid";
 export type CommentResult = { ok: true; notice: string } | { ok: false; error: string };
 
 async function viewer() {
-  const session = await auth();
-  const id = session?.user?.id;
-  if (!id) return null;
-  const profile = await getUserProfile(id);
+  const profile = await getViewer();
   return profile
-    ? { userId: profile.id, moderate: profile.can.moderateComments, post: profile.can.comment }
+    ? {
+        userId: profile.id,
+        moderate: profile.can.moderateComments,
+        post: profile.can.comment,
+        actor: profile,
+      }
     : null;
 }
 
@@ -147,12 +149,11 @@ export async function deleteComment(id: string, slug: string): Promise<CommentRe
     return { ok: false, error: "You can only delete your own comments." };
   }
 
-  // Soft delete: a removed parent must not take its replies with it, and the
-  // thread stays readable with a tombstone in place of the original text.
-  await db
-    .update(commentTable)
-    .set({ isDeleted: true })
-    .where(and(eq(commentTable.id, id), eq(commentTable.isDeleted, false)));
+  // Soft delete, and a history row only if this was moderation -- both in one
+  // transaction (see `deleteCommentIn`).
+  await db.transaction((tx) =>
+    deleteCommentIn(tx, who.actor, { userId: who.userId, moderate: who.moderate }, comment),
+  );
 
   // The row says which kind it is, so there is nothing to resolve: this used
   // to fetch a content-type id and compare against it to work out which path

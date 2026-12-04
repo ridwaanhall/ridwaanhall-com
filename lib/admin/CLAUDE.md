@@ -247,10 +247,25 @@ over the form's declared fields only:
 - Harnesses remove the rows their own `zz-` records produced; see
   `scripts/CLAUDE.md`.
 
+**Public-site moderation is logged too**, by the actions in
+`lib/actions/guestbook.ts` and `lib/actions/comments.ts` through the
+transaction bodies in `lib/actions/moderation.ts` (not `"use server"`: its
+exports check nobody, so they must not be endpoints). Pinning or unpinning a
+message logs `change` with `{ isPinned: [before, after] }` against
+`chat-message`; deleting a message logs one `delete` with `{}` however many
+replies went with it; deleting a comment logs `delete` with `{}` against
+`comment`. **Only moderation**: `isModeration` in `change-log.ts` asks the
+action's own capability check twice, the second time with the capability
+withdrawn, so a reader (or a moderator) deleting their own comment is not
+logged and leaves no row naming them. Pinning and deleting a message are
+never an author's right, so every one is logged. The actor is the reader's
+`UserProfile`; `recordChange` takes only the id and names it needs.
+`scripts/check-moderation-log.mjs` proves all of it.
+
 Not logged: image description edits that change nothing else, the grant seed
-`afterSave` writes for a new staff account (outside the transaction), and the
-public-site moderation actions and backup restore in `lib/actions/` (not
-admin transactions; a restore replaces this table too).
+`afterSave` writes for a new staff account (outside the transaction), a
+reader deleting their own comment, and backup restore in `lib/actions/` (not
+an admin transaction; a restore replaces this table too).
 
 ## A grant is not a cascade
 

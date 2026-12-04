@@ -9,6 +9,12 @@ updates:
     # adapter or session behaviour, so it is upgraded by hand, not by PR.
     ignore:
       - dependency-name: next-auth
+      # Until typescript-eslint supports TS 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # Keep in step with the Node runtime major, bumped by hand.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       framework:
         patterns: [next, react, react-dom, eslint-config-next]

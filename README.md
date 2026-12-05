@@ -13,30 +13,40 @@
 
 - **Database-backed content**: Blog posts, projects, bio, experience, skills, awards, legal documents and more live as real tables — manage all of it from the `/admin` panel, with no deploy needed to change content
 - **Supabase-powered**: Postgres and Storage (blog and project images, logos, the profile photo) both on Supabase, reached through Drizzle ORM and a small storage client rather than an SDK
+- **A redesigned public site**: one hand-written class vocabulary over eight greys, motion that starts after first paint so it never delays the first render, and on a phone a bottom tab bar in place of the navbar's links
+- **A redesigned admin**: a titled rail at three widths (248px, a 60px icon rail from 768, and under 768 a bottom tab bar whose More opens the same list as a sheet), an Overview screen, and a Ctrl K jump palette that opens any screen or finds a record
+- **Records made for editing**: a section nav and a sticky save bar on every record, an unsaved-changes guard, bulk actions on lists (set a status, feature or unfeature, delete, up to 100 rows at once, each checked against the account's grants), a master list of every vocabulary, and a change history of what was edited and by whom
+- **Access matrix**: `/admin/access` grants view, add, change and delete per screen to each staff account. A staff account can only hand out what it holds itself, and the owner's public-access row is guarded
+- **Backup and restore**: every row of the `app` schema to one JSON file and back, from `/admin/backup` or `scripts/backup.mjs`. The table list is read from the database, so a new table is covered at once
 - **Light and dark themes**: Dark by default, with a toggle in the navbar. The public site is eight greys defined once per theme, and the admin's Tailwind palette is remapped from those same greys rather than by adding `dark:` variants, so both themes stay in sync automatically — see [Theming](#theming)
 - **Content caching**: Every read path is behind `use cache` with a tag per content area, so an edit invalidates only what it touched. Tag revalidation is cross-instance by construction, which matters on serverless where an edit handled by one instance must not leave the others stale
 - **Real-time dashboard**: Live GitHub contribution graph, WakaTime coding-activity stats, and a seven-day AI breakdown — tokens, estimated spend and cost by model — cut on Jakarta time and refreshed every 15 minutes
-- **Interactive guestbook**: Google/GitHub OAuth login, threaded replies, pinning by staff (up to 3 at a time), deletion by a superuser, automatic link detection, email notifications routed on role — or disable it entirely with one env var
+- **Interactive guestbook**: Google/GitHub OAuth login, threaded replies, pinning by staff (up to 3 at a time), deletion by a superuser, automatic link detection, email notifications routed on role, and a rolling cap on the mail the site sends to anyone but the owner (counted from `app.email_send`, so it holds across serverless instances) — or disable it entirely with one env var
 - **Blog and projects**: Searchable listings with multi-image support, tags, categories, threaded comments, and a project lifecycle status system whose every status carries a one-sentence description
 - **Filters behind a button**: Work and Writing open with one line — search, a Filters button with a count, sort and view — and the filter groups open below it, with what is applied shown as removable chips
 - **SEO built in**: Per-page meta tags, Open Graph, Twitter Cards, JSON-LD schema, and auto-generated sitemaps/robots.txt
 - **A Markdown twin of every page**: add `.md` to an address, or ask with `Accept: text/markdown`; `/llms.txt` lists them all
-- **A CV generated from your About page**: `/cv.pdf`, rendered on the server in a layout applicant tracking systems can read, with an in-page viewer
-- **Security-first**: row-level security on every Supabase table, an admin gated per screen — three roles and a view/add/change/delete grant on each screen, all read from the database on every request and never carried in the session token — and Cloudflare Turnstile on the contact form
+- **A CV generated from your About page**: `/cv.pdf`, rendered on the server in a layout applicant tracking systems can read, with an in-page viewer. When "open to work" is off, the CV leaves that data out
+- **Patch notes and a feed**: release notes at `/patch-notes`, an RSS feed of posts at `/feed.xml`, and a token-guarded endpoint the release workflow posts to
+- **Security-first**: row-level security on every one of the 60 tables (zero policies, by design: the application's role bypasses it and everything else is refused), GitHub sign-in refused for unverified emails, an admin gated per screen — three roles and a view/add/change/delete grant on each screen, all read from the database on every request and never carried in the session token — and Cloudflare Turnstile on the contact form
 - **Image optimization**: every picture on the public site goes through one wrapper, and *how* it is resized is a setting in the admin — Next.js's optimizer, [wsrv.nl](https://wsrv.nl) or none — so the host's image-transformation quota can be left alone
 - **Built for touch as well as pointer**: mobile-first Tailwind CSS v4, with as little client JavaScript as the feature allows. Tooltips work on tap as well as hover, and every animation respects `prefers-reduced-motion`
 
 ## Tech Stack
 
-- **Framework**: Next.js 16 (App Router, Turbopack, Cache Components), React 19, TypeScript
-- **Styling**: Tailwind CSS v4, and a hand-written class vocabulary for the public site (`styles/site.css`)
-- **Motion**: Motion (Framer Motion) for what responds to a press, GSAP for what follows the scroll
+- **Framework**: Next.js 16.4 (App Router, Turbopack, Cache Components), React 19.3, TypeScript 5
+- **Styling**: Tailwind CSS v4 (PostCSS plugin), and a hand-written class vocabulary for the public site (`styles/site.css`)
+- **Motion**: Motion for what responds to a press, GSAP for what follows the scroll, both started after first paint
 - **Database**: Supabase Postgres via Drizzle ORM over `node-postgres`
 - **Media**: Supabase Storage, through a small REST client (`lib/storage/`)
 - **Auth**: Auth.js v5 with Google and GitHub, over the existing account tables
+- **Rich text**: Tiptap in the admin, sanitised with `sanitize-html`
+- **PDF**: `@react-pdf/renderer` for the CV, `pdfjs-dist` for the viewer
+- **Validation**: Zod
 - **Email**: Resend
 - **APIs**: GitHub GraphQL, WakaTime
 - **Spam**: Cloudflare Turnstile
+- **Tests**: Node's built-in runner over `tsx`, and Playwright-driven harnesses under `scripts/`
 - **Deployment**: Vercel
 
 
@@ -46,14 +56,16 @@
 app/
   (site)/            The public pages: home, about, blog, projects, dashboard,
                      contact, guestbook, openhire, legal, sign-in
-  admin/             The admin: two dynamic routes and the Access screen render
-                     every screen the registry names
+  admin/             The admin: Overview, one dynamic route for every screen the
+                     registry names, and Access, History and Backup
   api/               The few JSON endpoints the client actually calls
   md/, llms*.txt     The Markdown twin of every page, and the index of them
+  feed.xml, sitemap-*.xml   The feed and the sitemaps
   cv.pdf/, cv/       The generated CV and its viewer
 components/
   foothill/          The public site: pages, cards, filters, charts, motion
-  admin/             The generic changelist, form, field and inline renderers
+  admin/             The rail and tab bar, jump palette, changelist, record form,
+                     field and inline renderers, access matrix, history
   site/, layout/     The few pieces both halves use: toasts, rich text, comments,
                      the account panel, the loading bar, the theme toggle
   auth/, seo/        Sign-in buttons, structured data
@@ -61,16 +73,21 @@ components/
 lib/
   data/              Read paths, each behind `use cache` with a tag
   actions/           Server actions: contact, comments, guestbook, admin
-  admin/             The descriptors that drive every admin screen
+  admin/             The descriptors, grants, bulk rules and change log behind
+                     every admin screen
   auth/              Roles, grants and the Auth.js adapter over the account tables
   db/                The generated Drizzle mapping and the connection pool
-  email/             Templates and the Resend client
+  email/             Templates, the Resend client and the send caps
+  backup/            Whole-schema JSON backup and restore
+  patch-notes/       Release notes read from commits and stored history
   markdown/, cv/     The Markdown twins and the generated CV
   seo/, og/          Metadata, JSON-LD, sitemaps, share images
   site/, motion/     Pure helpers the public site shares
   storage/           Supabase Storage: upload, delete, reference-counted cleanup
 drizzle/             0000_init.sql — the whole schema, in one file
+tests/               Setup for the unit tests (`lib/**/*.test.ts`)
 scripts/             Verification harnesses — see scripts/CLAUDE.md
+docs/                The cutover guide
 styles/              The hand-written stylesheets app/globals.css imports
 public/              Favicons, fonts, static images
 ```
@@ -83,7 +100,7 @@ documents, and the hiring / open-to-work status. Changing any of it is an edit
 in `/admin`, never a deploy.
 
 The schema is `drizzle/0000_init.sql` — every table, in its own `app` schema,
-keyed by uuid, with real foreign keys and real referential actions. Run it once
+keyed by uuid (60 tables), with real foreign keys and real referential actions. Run it once
 against an empty database and you have the whole thing. `lib/db/app-schema.ts`
 is the Drizzle mapping, generated from the live schema by
 `scripts/gen-app-schema.mjs` rather than typed by hand.
@@ -93,7 +110,15 @@ Read paths live in `lib/data/`, each behind `use cache` with a tag from
 
 The admin itself is declarative. `lib/admin/registry.ts` names every screen and
 `lib/admin/models/` declares what each one shows and edits; two generic
-components render all of them. Adding a screen is adding a descriptor.
+components render all of them. Adding a screen is adding a descriptor. Every
+vocabulary (statuses, categories and the rest) is a row with a slug that code
+matches on and a label an editor may reword; the master list in the admin shows
+them all in one place.
+
+Two questions gate the admin, both answered from the database on every request
+and never carried in the session token: is this account staff, and does it hold
+the grant for this screen and action. A layout alone is not a gate, so every
+page and action asks for itself.
 
 ## Theming
 
@@ -178,7 +203,7 @@ update app.account
 door, and `is_superuser` is what puts every screen behind it within reach. A
 staff account that is not superuser sees only the screens granted to it in
 `app.admin_access`, which for a fresh account is none — an admin with nothing in
-it, and the index page says so.
+it, and the Overview says so.
 
 Once you are in, `/admin/access` is where you hand out the rest: a checkbox per
 screen per action for everybody else who signs in.
@@ -209,7 +234,7 @@ cleans up after itself in a `finally` that then proves the cleanup.
 ```bash
 npx next typegen && npx tsc --noEmit              # types
 npm run lint                                      # eslint
-npm run build && node scripts/check-css-sources.mjs
+npm run build && node scripts/check-css-sources.mjs && node scripts/check-class-collisions.mjs
 node scripts/check-headers.mjs                    # the security headers
 npx tsx scripts/check-baseline-schema.mjs         # the schema file builds the schema
 npx tsx scripts/check-app-schema.mjs              # the mapping matches it
@@ -219,7 +244,7 @@ npx tsx scripts/check-admin.mjs                   # the admin gate and changelis
 
 `scripts/CLAUDE.md` lists all of them and says which need `--conditions=react-server`.
 
-CI runs types, lint, the unit tests and the build. The harnesses deliberately do
+CI runs a dependency audit, types, lint, the unit tests and the build. The harnesses deliberately do
 not run there: they drive a browser against a running app and write to the live
 database, which is right for a developer checking a change and wrong for a pull
 request from a fork.
@@ -252,6 +277,7 @@ than loudly — no key means no email, no spam check, no dashboard panel.
 | `CF_TURNSTILE_SECRET_KEY` | For the contact form | Turnstile secret. Absent, verification passes by design |
 | `NEXT_PUBLIC_BASE_URL` | Recommended | Canonical URLs, Open Graph, sitemaps |
 | `NEXT_PUBLIC_GUESTBOOK_ENABLED` | No | `false` hides the guestbook entirely |
+| `PATCH_NOTES_TOKEN` | For patch notes | Shared with the repository secret of the same name; the release workflow sends it to `/api/patch-notes`. Unset, that endpoint refuses every request |
 
 The `STORAGE_`-prefixed names look redundant and are kept verbatim on purpose:
 they are what Vercel's Supabase integration provisions, so `vercel env pull`
@@ -283,7 +309,7 @@ Ridwan Halim. To adopt it as your own portfolio:
 5. **Your assets** — replace `public/favicon/` and the manifest in
    `app/manifest.ts`. Photos and logos are uploaded through `/admin` to Supabase
    Storage, not committed.
-6. **Your emails** — `lib/email/` holds the five templates and one shared shell.
+6. **Your emails** — `lib/email/` holds the templates and one shared shell.
    They are plain string substitution, styled to match the site.
 7. **Your colours** — the public palette is the eight `--fh-*` greys at the top
    of `styles/site.css`, once for light and once for dark, and the admin follows

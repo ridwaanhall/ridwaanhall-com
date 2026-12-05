@@ -27,8 +27,8 @@ import type { BadgeTone } from "@/lib/email/layout";
  *
  * **Nothing here can fail the post.** The whole body is wrapped in a `catch`
  * that only logs, precisely so a mail server having a bad day cannot stop
- * somebody leaving a message. It is called with `void` after the row is
- * committed, and every send already swallows its own errors.
+ * somebody leaving a message. It is returned from `after` once the row is
+ * committed, so the sends are awaited, and every send already swallows its own errors.
  */
 
 /** `'%B %d, %Y at %H:%M:%S'` plus the zone abbreviation, in Asia/Jakarta. */
@@ -138,26 +138,28 @@ export async function notifyNewGuestbookMessage(messageId: string): Promise<void
       role,
     };
 
+    const sends: Promise<boolean>[] = [];
+
     for (const dispatch of plan) {
       switch (dispatch.kind) {
         case "owner":
-          void sendEmail({
+          sends.push(sendEmail({
             to: dispatch.to,
             subject: `${sender.fullName} signed your guestbook`,
             body: guestbookNotification(payload),
             replyTo: dispatch.replyTo,
-          });
+          }));
           break;
 
         case "confirm": {
           const to = await allowedRecipients(dispatch.to, row.userId);
           if (to.length === 0) break;
-          void sendEmail({
+          sends.push(sendEmail({
             to,
             subject: "Your message is on the guestbook",
             body: guestbookAutoreply(payload),
             replyTo: dispatch.replyTo,
-          });
+          }));
           break;
         }
 
@@ -168,7 +170,7 @@ export async function notifyNewGuestbookMessage(messageId: string): Promise<void
           if (!parent || !original) break;
           const to = await allowedRecipients(dispatch.to, row.userId);
           if (to.length === 0) break;
-          void sendEmail({
+          sends.push(sendEmail({
             to,
             subject: `${sender.fullName} replied to you`,
             body: guestbookReplyNotification({
@@ -181,11 +183,16 @@ export async function notifyNewGuestbookMessage(messageId: string): Promise<void
               guestbookUrl: url,
             }),
             replyTo: dispatch.replyTo,
-          });
+          }));
           break;
         }
       }
     }
+
+    // Awaited, because `after` only keeps the function alive for a promise it
+    // is handed; settled rather than all-or-nothing so one failed send cannot
+    // abandon the others mid-flight.
+    await Promise.allSettled(sends);
   } catch (error) {
     // Logged, never raised: the message is already posted and an email that
     // did not go out must not turn that into a failure the reader sees.

@@ -67,10 +67,9 @@ const nextConfig: NextConfig = {
             },
           ])
         : []),
-      // OAuth avatars, stored as absolute URLs in socialaccount extra_data.
-      { protocol: "https", hostname: "lh3.googleusercontent.com" },
-      { protocol: "https", hostname: "avatars.githubusercontent.com" },
-      { protocol: "https", hostname: "www.gravatar.com" },
+      // OAuth avatars are deliberately absent: they render as a plain `img`
+      // (`account-menu.tsx`), and an open host here would let any query string
+      // force a transformation that spends quota. `img-src` still names them.
     ],
     // The site's largest rendered image is the project/blog gallery at roughly
     // full content width (1152px inside max-w-6xl); the rest are cards and

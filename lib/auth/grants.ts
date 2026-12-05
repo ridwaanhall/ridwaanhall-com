@@ -3,12 +3,12 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { ADMIN_ENTRIES } from "@/lib/admin/registry";
-import { grantableEntries, type Grant } from "@/lib/auth/permissions";
+import { grantsWithin } from "@/lib/auth/grant-scope";
+import { grantableEntries, type AdminActor, type Grant, type Grants } from "@/lib/auth/permissions";
 import {
   DEFAULT_STAFF_PRESET,
   grantsForPreset,
   presetByKey,
-  type AccessPreset,
 } from "@/lib/auth/presets";
 import { db } from "@/lib/db/client";
 import { adminAccess } from "@/lib/db/app-schema";
@@ -63,7 +63,7 @@ async function hasGrants(accountId: string): Promise<boolean> {
 }
 
 /**
- * Give an account a preset's screens, and only if it has none.
+ * Give an account these grants, and only if it has none.
  *
  * The empty state is the problem this solves. Before per-screen grants,
  * `is_staff` was the whole permission and setting it was the whole act; now an
@@ -81,13 +81,12 @@ async function hasGrants(accountId: string): Promise<boolean> {
  * new account would otherwise raise on the unique key and turn a successful
  * save into an error.
  */
-export async function seedGrants(accountId: string, preset: AccessPreset): Promise<void> {
+export async function seedGrants(accountId: string, grants: Grants): Promise<void> {
   if (!isUuid(accountId)) return;
   if (await hasGrants(accountId)) return;
 
-  const grants = grantsForPreset(preset);
   const rows = Object.entries(grants)
-    // Only what the preset actually reaches. A row of four falses is a row the
+    // Only what is actually granted. A row of four falses is a row the
     // Access screen writes when somebody clears one deliberately, and writing
     // them here would make this account indistinguishable from that one.
     .filter(([, grant]) => grant.view || grant.add || grant.change || grant.delete)
@@ -108,9 +107,22 @@ export async function seedGrants(accountId: string, preset: AccessPreset): Promi
     .onConflictDoNothing({ target: [adminAccess.accountId, adminAccess.modelKey] });
 }
 
-/** The same, on the preset a new staff account starts from. */
-export async function seedDefaultGrants(accountId: string): Promise<void> {
+/**
+ * The same, on the preset a new staff account starts from, cut down to what
+ * `actor` -- whoever is saving -- holds.
+ *
+ * A superuser seeds the whole preset; anybody else seeds only the part they
+ * could exercise themselves (`grantsWithin`), so change on Users is not a way
+ * to hand out write and delete on screens the actor cannot write to. The actor
+ * is the one `getStaffUser` read from the database for this request, never a
+ * grant set carried in a token.
+ *
+ * An actor holding none of the preset seeds nothing, and the account stays
+ * empty until somebody who holds more saves it or opens Access; with no rows
+ * written, that later save still seeds.
+ */
+export async function seedDefaultGrants(accountId: string, actor: AdminActor): Promise<void> {
   const preset = presetByKey(DEFAULT_STAFF_PRESET);
   if (!preset) return;
-  await seedGrants(accountId, preset);
+  await seedGrants(accountId, grantsWithin(grantsForPreset(preset), actor));
 }

@@ -125,4 +125,12 @@ describe("the CV's rules", () => {
     assert.equal(cv.skills.length, 8);
     assert.match(cv.skills[7], /^Also: s7, s8/);
   });
+
+  it("with no open-to-work profile, headlines the one role and leaves availability out", () => {
+    // The gate itself lives in `lib/cv/load.ts` behind a cached DB read and is proved against
+    // `/cv.md`; this pins only what `buildCv` prints for the no-work input.
+    const cv = buildCv({ ...base, roles: ["AI Engineer"], availability: "", notes: "Builds web apps." });
+    assert.equal(cv.headline, "AI Engineer");
+    assert.ok(!cv.contact.some((c) => /^Available/.test(c.text)));
+  });
 });

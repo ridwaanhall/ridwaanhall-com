@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { contactAutoreply, contactNotification } from "@/lib/email/render";
 import { ownerEmails, sendEmail } from "@/lib/email/send";
+import { claimSend } from "@/lib/email/send-caps";
 import { verifyTurnstile } from "@/lib/email/turnstile";
 
 /**
@@ -70,16 +71,24 @@ export async function submitContact(formData: FormData): Promise<ContactResult> 
     };
   }
 
+  // The auto-reply goes to whatever address the form was given, so it is
+  // capped per IP, per recipient and per day (`lib/email/send-caps.ts`). Over a
+  // cap the visitor still gets the same success message: the owner has their
+  // message, and telling a script which cap it hit would only help it.
+  const mayReply = await claimSend({ family: "contact", recipient: email, ip: remoteIp });
+
   // Best-effort, and deliberately not awaited into the result: the visitor's
   // message is already delivered, so a failure here changes nothing they need
   // to act on. `sendEmail` logs and swallows its own errors.
-  void sendEmail({
-    to: [email],
-    subject: "Your message is on its way",
-    body: contactAutoreply({ name, senderEmail: email, message }),
-    // Replying to the confirmation reaches the owner, not the no-reply sender.
-    replyTo: owners,
-  });
+  if (mayReply) {
+    void sendEmail({
+      to: [email],
+      subject: "Your message is on its way",
+      body: contactAutoreply({ name, senderEmail: email, message }),
+      // Replying to the confirmation reaches the owner, not the no-reply sender.
+      replyTo: owners,
+    });
+  }
 
   return {
     ok: true,

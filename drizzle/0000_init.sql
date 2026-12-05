@@ -919,6 +919,36 @@ CREATE TABLE "app"."admin_change" (
 );--> statement-breakpoint
 
 -- ---------------------------------------------------------------------------
+-- Mail sent to somebody other than the owner
+-- ---------------------------------------------------------------------------
+--
+-- One row per contact auto-reply or guestbook email addressed to a visitor,
+-- written before it is sent, so the caps in lib/email/send-caps.ts are a count
+-- of rows rather than a memory no serverless instance keeps. Mail to the owner
+-- is never recorded: it is what the forms exist to deliver.
+--
+-- The recipient and the IP are stored as keyed HMAC-SHA256 hex, never raw.
+-- Matching is all a cap needs, and a table of visitors' addresses kept only to
+-- count them would be a list worth stealing. Rows older than seven days are
+-- pruned by the same code that writes them, since no cap looks further back
+-- than one day.
+--
+-- `account_id` is SET NULL rather than CASCADE because a send still happened
+-- after its account is gone: dropping the row would hand the recipient and
+-- daily caps back to whoever deleted it.
+CREATE TABLE "app"."email_send" (
+    "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    "family" text NOT NULL,
+    "recipient_hash" text NOT NULL,
+    "ip_hash" text,
+    "account_id" uuid REFERENCES "app"."account"("id") ON DELETE SET NULL,
+    "sent_at" timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT "email_send_family_check" CHECK ("family" IN ('contact', 'guestbook')),
+    CONSTRAINT "email_send_recipient_hash_check" CHECK ("recipient_hash" ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT "email_send_ip_hash_check" CHECK ("ip_hash" ~ '^[0-9a-f]{64}$')
+);--> statement-breakpoint
+
+-- ---------------------------------------------------------------------------
 -- Indexes on the columns the site actually filters and orders by
 -- ---------------------------------------------------------------------------
 
@@ -946,6 +976,12 @@ CREATE INDEX "patch_note_entry_note_idx" ON "app"."patch_note_entry" ("patch_not
 -- the screen and the row together.
 CREATE INDEX "admin_change_at_idx" ON "app"."admin_change" ("at" DESC);--> statement-breakpoint
 CREATE INDEX "admin_change_record_idx" ON "app"."admin_change" ("model_key", "record_id");--> statement-breakpoint
+-- Every cap is a count over one family's recent rows; the recipient and
+-- account caps narrow it further, and the account one also serves the foreign
+-- key when an account is deleted.
+CREATE INDEX "email_send_family_idx" ON "app"."email_send" ("family", "sent_at");--> statement-breakpoint
+CREATE INDEX "email_send_recipient_idx" ON "app"."email_send" ("recipient_hash", "sent_at");--> statement-breakpoint
+CREATE INDEX "email_send_account_idx" ON "app"."email_send" ("account_id", "sent_at");--> statement-breakpoint
 
 -- ---------------------------------------------------------------------------
 -- Row Level Security, on every table, with no policies

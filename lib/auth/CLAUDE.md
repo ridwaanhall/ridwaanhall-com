@@ -6,8 +6,10 @@ Guidance for working in `lib/auth/`. The root `CLAUDE.md` covers everything that
 
 `lib/auth/throttle.ts` allows one account five guestbook messages or comments a
 minute, counted from the rows themselves because a serverless function remembers
-nothing between requests. A guestbook message can send three emails, so this is
-the limit that matters before an account has to be switched off by hand. Redirect
+nothing between requests. A guestbook message can send three emails, so this
+brake and the caps in `lib/email/send-caps.ts` (per account, per recipient and
+per day, counted in `app.email_send`) are the limits that matter before an
+account has to be switched off by hand. Redirect
 targets from the browser go through `lib/utils/same-path.ts`, which also refuses
 a tab or newline (a URL parser drops them, so `/<tab>/host` is `//host`).
 `frame-ancestors`, `base-uri` and `object-src` are an enforced
@@ -72,14 +74,17 @@ deliberately *not* extended to sign-in itself: the switch exists to stop the
 writing rather than the reading, and refusing the sign-in would have a
 different blast radius.
 
-**The `signIn` callback in `auth.ts` refuses one thing only**: a Google sign-in
-whose profile says `email_verified: false` (`lib/auth/provider-email.ts`).
-An unverified address would otherwise become the account's email -- the key
+**The `signIn` callback in `auth.ts` refuses two things**: a Google sign-in
+whose profile says `email_verified: false`, and a GitHub address that
+`/user/emails` does not mark verified (`lib/auth/provider-email.ts`). An
+unverified address would otherwise become the account's email -- the key
 Auth.js matches on, so the address's real owner is refused sign-up -- and a
-mail recipient. A missing claim is allowed. It does not check `is_active`
-(above), and GitHub's `verified` flag is not checked: the provider takes the
-primary `/user/emails` entry without it, and checking would mean a second API
-call per sign-in -- a separate decision.
+mail recipient. A missing Google claim is allowed. GitHub is the other way
+round: `fetchGitHubProfile` replaces the provider's `userinfo` request, makes
+one `/user/emails` call on every GitHub sign-in and sets `email_verified`
+itself, so only `true` passes, and an unreadable list refuses. That fails
+closed by design: a GitHub outage or rate limit on that endpoint stops every
+GitHub sign-in until it clears. It does not check `is_active` (above).
 
 **A superuser is always staff**, and that is a `CHECK` constraint
 (`account_superuser_is_staff`) rather than a rule in the gate. The two were
@@ -101,12 +106,16 @@ which reads as a broken deployment, not as an empty one. `lib/auth/presets.ts`
 declares three shapes **per registry group rather than as lists of keys**, so a
 screen added to Blog inherits what Blog gets and no list goes out of date; none
 of them grants anything on Users, because that is other people's addresses and
-sign-in identities. `userForm.afterSave` seeds the default the first time, and
+sign-in identities. `userForm.afterSave` seeds the default the first time,
+cut down to what the saving actor holds (`grantsWithin` in
+`lib/auth/grant-scope.ts`, asking `can` per action; a superuser seeds all of
+it), so change on Users is never a way to hand out more than one has. And
 `seedGrants` refuses an account that holds *any* grant row, so a narrowing
 somebody made on purpose is never undone by a later save. The Access screen
 offers the same presets as buttons that tick boxes and write nothing.
 
-`afterSave` is handed `seedDefaultGrants` rather than importing it, for the
+`afterSave` is handed `seedDefaultGrants`, already bound to the actor, rather
+than importing it, for the
 reason `ValidationContext.exists()` exists: `lib/admin/models/` is read by the
 check harnesses and by `descriptors.test.ts`, and a descriptor that reached for
 `lib/db/client.ts` would open a connection every time one of them asked a form

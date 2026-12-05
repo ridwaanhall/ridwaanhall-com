@@ -30,12 +30,15 @@ import { vocabularyOptions } from "@/lib/admin/vocab";
 
 /** The status and category labels, read through their foreign key. */
 const statusLabel = lookupOr(projectStatus.label, projectStatus.id, project.statusId, "");
+/** The token that draws the status as a shape; see `lib/admin/status-shape.ts`. */
+const statusColor = lookupOr(projectStatus.color, projectStatus.id, project.statusId, "");
 const categoryLabel = lookupOr(category.label, category.id, project.categoryId, "");
 export type ProjectRow = {
   id: string;
   title: string;
   slug: string;
   status: string;
+  statusColor: string;
   isPublished: boolean;
   isFeatured: boolean;
   featuredPriority: number | null;
@@ -50,6 +53,7 @@ export const projectList: AdminListModel<ProjectRow> = {
     title: project.title,
     slug: project.slug,
     status: statusLabel,
+    statusColor,
     isPublished: project.isPublished,
     isFeatured: project.isFeatured,
     featuredPriority: project.featuredPriority,
@@ -60,7 +64,8 @@ export const projectList: AdminListModel<ProjectRow> = {
     {
       key: "status",
       label: "Status",
-      kind: "muted",
+      kind: "status",
+      tone: (row) => row.statusColor,
       sort: statusLabel,
       // The label comes from `project_status`, which is the same row the cards
       // read -- there is no map to keep in step any more.
@@ -105,6 +110,7 @@ export const projectList: AdminListModel<ProjectRow> = {
   },
   // `ordering = ["id"]` on the model. 64 rows is past the point of scrolling for
   // one, so the list opens on the title.
+  chips: { filter: "status", vocabulary: projectStatus, column: project.statusId },
   defaultSort: { key: "title", dir: "asc" },
   rowId: (row) => row.id,
 };

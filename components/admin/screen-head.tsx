@@ -1,12 +1,11 @@
-import { TITLE } from "@/components/admin/control-classes";
-
 /**
  * The top of every admin screen: its title, a line saying what it holds, and
  * whatever identifies the record, over a hairline.
  *
- * The public site's `PageHead` at the admin's scale -- the same display face
- * and the same rule underneath instead of a box -- and the one definition of
- * it, where eight screens each wrote a title and a paragraph of their own.
+ * The public site's `PageHead` at the admin's scale, in the display face, and
+ * the one definition of it where eight screens each wrote a title and a
+ * paragraph of their own. Its classes live in `styles/admin-shell.css`, and
+ * `ScreenHeadSkeleton` draws the same box.
  */
 export function ScreenHead({
   title,
@@ -19,10 +18,10 @@ export function ScreenHead({
   meta?: React.ReactNode;
 }) {
   return (
-    <header className="border-b border-zinc-800 pb-7">
-      <h1 className={TITLE}>{title}</h1>
-      {lead && <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-zinc-400">{lead}</p>}
-      {meta && <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-zinc-500">{meta}</div>}
+    <header className="admin-screenhead">
+      <h1 className="admin-t1">{title}</h1>
+      {lead && <p className="admin-meta admin-lead">{lead}</p>}
+      {meta && <div className="admin-screenhead-meta">{meta}</div>}
     </header>
   );
 }

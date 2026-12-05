@@ -3,7 +3,7 @@ import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
 
 import { accountAdapter, touchLogin } from "@/lib/auth/adapter";
-import { acceptsProviderEmail } from "@/lib/auth/provider-email";
+import { acceptsProviderEmail, fetchGitHubProfile } from "@/lib/auth/provider-email";
 import { isUuid } from "@/lib/utils/uuid";
 
 /**
@@ -44,6 +44,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       clientSecret: process.env.AUTH_GITHUB_SECRET,
       authorization: { params: { scope: "user:email" } },
       /*
+       * Replaces the provider's request so the chosen address arrives with
+       * GitHub's own verified flag as `email_verified`, for the `signIn`
+       * callback below. Only `request` is given; the endpoint URL is kept.
+       */
+      userinfo: {
+        request: ({ tokens }: { tokens: { access_token?: string } }) =>
+          fetchGitHubProfile(tokens.access_token),
+      },
+      /*
        * `login` is the handle someone actually chose on GitHub, capitals and
        * all, and it is the best username candidate available. Auth.js's default
        * profile mapping throws it away, so it is carried through here as
@@ -63,10 +72,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
   callbacks: {
     /*
-     * Refuse a Google sign-in whose address Google says is unverified, before
-     * the adapter stores it as this account's email. The rule, and why GitHub's
-     * verified flag is not checked here, are in `lib/auth/provider-email.ts`.
-     * A refusal reaches `/sign-in` as `?error=AccessDenied`.
+     * Refuse a sign-in whose address the provider says is unverified (Google's
+     * `email_verified: false`, or a GitHub address `/user/emails` does not mark
+     * verified), before the adapter stores it as this account's email. The
+     * rule is in `lib/auth/provider-email.ts`. A refusal reaches `/sign-in` as
+     * `?error=AccessDenied`.
      *
      * This decides only whether this sign-in proceeds; nothing it reads is
      * carried into the token.

@@ -50,8 +50,10 @@ const { check, finish } = reporter();
  */
 function rows(html) {
   const body = html.split("<tbody")[1]?.split("</tbody>")[0] ?? "";
+  // The selection box is not a column of the descriptor; skipping its cell
+  // keeps `row[n]` naming the descriptor's own nth column.
   return [...body.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((match) =>
-    [...match[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((cell) =>
+    [...match[1].matchAll(/<td(?![^>]*admin-tbl-check)[^>]*>([\s\S]*?)<\/td>/g)].map((cell) =>
       cell[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
     ),
   );
@@ -206,8 +208,8 @@ try {
     );
     check(
       "one grant: and the index heads one area, not nine",
-      (body.match(/<h2/g) ?? []).length === 1,
-      `${(body.match(/<h2/g) ?? []).length} headings`,
+      (body.match(/<div class="admin-rg-t admin-areas-t"/g) ?? []).length === 1,
+      `${(body.match(/<div class="admin-rg-t admin-areas-t"/g) ?? []).length} area headings`,
     );
   }
 
@@ -435,7 +437,7 @@ try {
     // Every group, including the one that holds the access screen -- and every
     // screen, though this account still has a grant row for only two of them.
     check("superuser: the index lists screens it holds no grant for", body.includes("Blog posts"));
-    check("superuser: and the access group", body.includes("Access"));
+    check("superuser: and the access group", body.includes("Admin access"));
   }
 
   {

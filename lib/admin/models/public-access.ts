@@ -132,6 +132,30 @@ export const publicAccessForm: AdminFormModel = {
    */
   canCreate: false,
   canDelete: false,
+  /*
+   * A moderator may silence a reader, not the owner.
+   *
+   * The moderator preset reaches this screen with change, which is the job --
+   * but without this, the same grant switched off the owner's own commenting
+   * and guestbook, the one account that can grant it back. The same refusal of
+   * *outranking* the Users form makes: an owner may still do it to an owner.
+   *
+   * Refused while either switch is off on an owner's row, not only on the save
+   * that turns one off: `validate` sees the submitted switches and the stored
+   * read-only facts, not the stored switches, and "leave it off" is the same
+   * decision as "turn it off" for somebody who could not have turned it off.
+   * An untouched save never reaches here (`unchanged.ts` answers first).
+   *
+   * Having a rule at all takes bulk change off this screen (`bulkOffer`
+   * refuses a model with `validate`, since a bulk write does not run it).
+   */
+  validate: async (values, { actorIsSuperuser }) => {
+    if (actorIsSuperuser || values.isOwner !== true) return null;
+    if (values.canComment !== true || values.canGuestbook !== true) {
+      return "Only an owner can switch off an owner’s public access.";
+    }
+    return null;
+  },
   fieldsets: [
     {
       fields: [
@@ -144,6 +168,26 @@ export const publicAccessForm: AdminFormModel = {
           required: true,
           readOnly: "afterCreate",
           reference: { table: account, value: account.id, label: account.username },
+        },
+        /*
+         * Shown, never written: the account's superuser flag, loaded through
+         * `display` from the account row. `column` names the primary key only
+         * because it has to point at something, and pointing at the key cannot
+         * be mistaken for a writable field.
+         *
+         * It is on the form because `validate` below needs it. The parser skips
+         * a read-only field, so `saveRecord` hands the rule the stored value
+         * through `valuesForValidation` -- a fact about the row, never one the
+         * request can supply.
+         */
+        {
+          name: "isOwner",
+          column: publicAccess.id,
+          display: accountRole,
+          label: ROLE_LABEL.superuser,
+          kind: "checkbox",
+          readOnly: true,
+          help: "Only an owner can switch off an owner’s commenting or guestbook.",
         },
         {
           name: "canComment",

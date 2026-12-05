@@ -17,7 +17,10 @@ export function HistorySkeleton() {
         <ScreenHeadSkeleton lead={false} meta />
 
         <div>
-          <SkeletonBar className="mb-3 h-6 w-24" />
+          <div className="mb-3 flex items-center justify-between">
+            <SkeletonBar className="h-6 w-24" />
+            <SkeletonBar className="h-7 w-24 rounded-lg" />
+          </div>
           <div className="border-y border-zinc-800">
             <div className="border-b border-zinc-800 px-3 py-2.5">
               <SkeletonBar className="h-3 w-full max-w-md" />

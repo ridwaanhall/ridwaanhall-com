@@ -3,627 +3,300 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useMemo, useState } from "react";
 
-import {
-  ArticleIcon,
-  BriefcaseIcon,
-  ChatIcon,
-  ChevronIcon,
-  KeyIcon,
-  CloseIcon,
-  CommentIcon,
-  CubeIcon,
-  GlobeIcon,
-  MenuIcon,
-  PersonIcon,
-  RailIcon,
-  ScaleIcon,
-  SlidersIcon,
-  UsersIcon,
-} from "@/components/admin/admin-icons";
-import {
-  ADMIN_ENTRIES_BY_KEY,
-  ADMIN_GROUPS,
-  ADMIN_SECTIONS_BY_KEY,
-  navItemsInGroup,
-  type AdminGroup,
-} from "@/lib/admin/registry";
-import { Mark } from "@/components/foothill/mark";
+import { isCurrent, railAreas, VOCABULARIES_KEY, type RailArea } from "@/lib/admin/rail-groups";
 import { useClosedWhenHidden } from "@/lib/motion/use-closed-when-hidden";
 import { ROLE_LABEL, adminRole } from "@/lib/auth/roles";
-import { cn } from "@/lib/utils/cn";
-import { useOutsidePointer, usePopoverPosition } from "@/lib/utils/use-popover";
 
-const GROUP_ICON: Record<AdminGroup, typeof PersonIcon> = {
-  About: PersonIcon,
-  Blog: ArticleIcon,
-  Projects: CubeIcon,
-  "Open to work": BriefcaseIcon,
-  Legal: ScaleIcon,
-  Guestbook: ChatIcon,
-  Comments: CommentIcon,
-  Site: GlobeIcon,
-  Users: UsersIcon,
-  Access: KeyIcon,
-  Settings: SlidersIcon,
+/**
+ * Icon outlines by registry key, as path data. A key with none draws the
+ * document, which is the right answer for most of the list screens.
+ */
+const PATH = {
+  home: "M3 11 12 4l9 7v8a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  doc: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  msg: "M4 5h16v11H8l-4 4z",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+  brief: "M4 8h16v11H4zM9 8V5h6v3",
+  scale: "M12 4v16M5 8h14M5 8l-2 6h4zM19 8l-2 6h4z",
+  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2L9 3 6 4l.5 2L5 7.5 3 7l-1 3 2 1v2l-2 1 1 3 2-.5L6.5 18 6 20l3 1 1-2h4l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z",
+  key: "M15 7a4 4 0 1 1-3.5 6L4 20.5V17h3v-3h3l1.5-1.5",
+  clock: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
+  tag: "M3 12V4h8l9 9-8 8zM8 8h.01",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5",
+  dots: "M5 12h.01M12 12h.01M19 12h.01",
+  out: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
+  rail: "M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 4v16",
+} as const;
+
+const ICON_FOR: Record<string, keyof typeof PATH> = {
+  "blog-post": "doc",
+  project: "grid",
+  comment: "msg",
+  "chat-message": "msg",
+  profile: "user",
+  "hiring-profile": "user",
+  "open-to-work-profile": "user",
+  user: "user",
+  experience: "brief",
+  application: "brief",
+  "job-opening": "brief",
+  "legal-document": "scale",
+  "legal-section": "scale",
+  "site-setting": "gear",
+  access: "key",
+  "public-access": "key",
+  history: "clock",
+  [VOCABULARIES_KEY]: "tag",
 };
 
-/**
- * The `lg` breakpoint, as this file's JavaScript sees it.
- *
- * The rail's *width* is Tailwind's job and needs no JavaScript. This is asked
- * only about the flyout, which exists at one size and one state: collapsed, on
- * a screen wide enough that the rail is a rail rather than a drawer. Reading it
- * at the moment of the gesture rather than subscribing to it is deliberate --
- * nothing renders differently from the answer, so there is nothing to keep in
- * step and no server/client disagreement to have.
- */
-const WIDE = "(min-width: 64rem)";
-
-/** The group a URL is inside, or `null` for the index and anything unknown. */
-function groupForPath(pathname: string): AdminGroup | null {
-  const key = pathname.split("/")[2];
-  if (!key) return null;
-  // A section is a first segment too, and it is the one that names the group
-  // for every tab under it.
+function Glyph({ name }: { name: keyof typeof PATH }) {
   return (
-    ADMIN_SECTIONS_BY_KEY.get(key)?.group ?? ADMIN_ENTRIES_BY_KEY.get(key)?.group ?? null
+    <svg className="admin-i" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={PATH[name]} />
+    </svg>
   );
 }
 
 /**
- * The rows of one group, drawn the same way in the panel and the flyout.
+ * The grouped list, drawn once for the rail and again for the phone's sheet.
  *
- * A section is one row standing in for its tabs, so the current test is on
- * `match` and not on `href`: a section's `href` is its first tab, and matching
- * on that would drop the marker the moment any other tab is the open one.
+ * Fixed groups, always open: there is no accordion and no flyout, because
+ * twenty-five rows in six titled groups fit a rail and a titled group needs no
+ * disclosure to be scanned. The rail's collapsed form hides labels in CSS, so
+ * each row keeps its text and with it its accessible name.
  */
-function GroupEntries({
-  group,
-  permitted,
+function RailList({
+  areas,
   pathname,
+  counts,
   onNavigate,
 }: {
-  group: AdminGroup;
-  permitted: ReadonlySet<string>;
+  areas: RailArea[];
   pathname: string;
-  onNavigate: () => void;
+  counts: Record<string, number>;
+  onNavigate?: () => void;
 }) {
   return (
-    <ul className="space-y-0.5">
-      {navItemsInGroup(group, permitted).map((item) => {
-        const active = pathname === item.match || pathname.startsWith(`${item.match}/`);
+    <>
+      <div className="admin-rg">
+        <div className="admin-rg-t">Workspace</div>
+        <Link
+          href="/admin"
+          title="Overview"
+          onClick={onNavigate}
+          aria-current={pathname === "/admin" ? "page" : undefined}
+          className="admin-ri"
+        >
+          <Glyph name="home" />
+          <span className="admin-ri-t">Overview</span>
+        </Link>
+      </div>
 
-        return (
-          <li key={item.href}>
-            <Link
-              href={item.href as Route}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              /*
-                `admin-nav-item` draws the current marker from `aria-current`,
-                so the bar and the accessible state cannot drift apart -- there
-                is no second class to remember. See styles/admin-motion.css.
-              */
-              className={cn(
-                "admin-nav-item flex items-center gap-2 rounded-md py-1.5 pr-2 pl-3 text-sm",
-                active
-                  ? "bg-zinc-900 text-zinc-100"
-                  : "text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-100",
-              )}
-            >
-              <span className="truncate">{item.label}</span>
-              {item.singleton && (
-                <span className="ml-auto shrink-0 text-[11px] text-zinc-600">Single</span>
-              )}
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+      {areas.map((area) => (
+        <div className="admin-rg" key={area.title}>
+          <div className="admin-rg-t">{area.title}</div>
+          {area.items.map((item) => {
+            const count = item.total ?? counts[item.key];
+            return (
+              <Link
+                key={item.key}
+                href={item.href as Route}
+                title={item.label}
+                onClick={onNavigate}
+                aria-current={isCurrent(item, pathname) ? "page" : undefined}
+                className="admin-ri"
+              >
+                <Glyph name={ICON_FOR[item.key] ?? "doc"} />
+                <span className="admin-ri-t">{item.label}</span>
+                {item.singleton && <span className="admin-ri-one" title="Single record">1</span>}
+                {count !== undefined && !item.singleton && (
+                  <span className="admin-ri-c">{count}</span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
+    </>
   );
 }
 
 /**
- * One group's entries, beside its icon, while the rail is collapsed.
+ * The admin's navigation: a rail from tablet up, a tab bar on a phone.
  *
- * Portaled to the body rather than rendered in the rail. The rail is a flex
- * column whose nav region scrolls, so a panel inside it is clipped at that
- * region's edge -- and the last group in the list is exactly where the clipping
- * would land. `usePopoverPosition` already answers this for the admin's select
- * and date controls; the only new thing is asking it for the horizontal axis,
- * because this comes out of the side of a 4.5rem strip rather than the bottom
- * of a form field.
+ * Three widths, all CSS (`styles/admin-shell.css`): 248px from 1024, a 60px
+ * icon rail below that, and under 768 no rail at all, so the same list is
+ * offered by the "More" sheet instead. `mini` is the reader's own collapse on a
+ * wide screen, read from a cookie by the layout so the first paint is already
+ * the right width.
  *
- * Keyed on the group by its caller, so moving the pointer from one icon to the
- * next remounts it and every measurement is taken fresh. A single instance kept
- * across groups would hold the first one's coordinates: the hook re-measures on
- * scroll, on resize and on its own resize, but not on an anchor swapped
- * underneath it.
- */
-function GroupFlyout({
-  group,
-  permitted,
-  anchor,
-  autoFocus,
-  pathname,
-  onClose,
-  onHoverIn,
-  onHoverOut,
-}: {
-  group: AdminGroup;
-  permitted: ReadonlySet<string>;
-  anchor: HTMLElement;
-  /** Opened from the keyboard, which has to be put inside it to use it. */
-  autoFocus: boolean;
-  pathname: string;
-  onClose: () => void;
-  onHoverIn: () => void;
-  onHoverOut: () => void;
-}) {
-  /*
-   * Captured once, never rewritten. `usePopoverPosition` wants a ref because
-   * its other two callers own the element they anchor to; this one is handed a
-   * node instead, so the ref is only an adapter. Assigning to it on later
-   * renders would be a ref write during render -- which React's lint refuses,
-   * and which would be pointless here anyway: the caller keys this component on
-   * the group, so a different anchor is a different mount by construction.
-   */
-  const anchorRef = useRef<HTMLElement | null>(anchor);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const placement = usePopoverPosition(true, anchorRef, panelRef, "horizontal");
-
-  useOutsidePointer(true, onClose, panelRef, anchorRef);
-
-  /*
-   * A portal puts these links at the end of the document, so Tab from the group
-   * button walks into the rest of the rail rather than into the menu it just
-   * opened. Moving focus on a keyboard open is what closes that gap; a pointer
-   * open deliberately does not, because stealing focus from whatever someone is
-   * typing in because a cursor crossed an icon is worse than the gap.
-   */
-  useEffect(() => {
-    if (!autoFocus) return;
-    panelRef.current?.querySelector("a")?.focus();
-  }, [autoFocus]);
-
-  // Escape returns the focus it takes: someone who opened this from the
-  // keyboard is standing on the group button, and closing without putting them
-  // back drops them at the top of the document.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      onClose();
-      anchor.focus();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [anchor, onClose]);
-
-  return createPortal(
-    <div
-      ref={panelRef}
-      data-side={placement?.side}
-      /*
-        The margin is what clears the rail, and it is a margin rather than a
-        bigger gap in the placement hook because the two distances are not the
-        same thing. The panel is anchored to its *button*, which sits 8px inside
-        the rail's edge -- so a 4px gap from the button puts the panel 4px
-        *inside* the rail, overlapping its border. A `position: fixed` box with
-        `left` set is placed at `left + margin-left`, so this pushes it clear
-        without the hook having to know anything about the rail's gutter.
-      */
-      className={cn(
-        "admin-popover fixed z-50 w-56 overflow-y-auto p-1.5",
-        placement?.side === "left" ? "mr-2" : "ml-2",
-      )}
-      style={{
-        top: placement?.top ?? -9999,
-        left: placement?.left ?? -9999,
-        maxHeight: "min(24rem, 80vh)",
-        // Hidden until measured, or it paints once at the fallback coordinates
-        // and jumps, which reads as a flicker in the corner of the screen.
-        visibility: placement ? "visible" : "hidden",
-      }}
-      onPointerEnter={onHoverIn}
-      /* As on the trigger: a lifted finger is not a pointer leaving. */
-      onPointerLeave={(event) => {
-        if (event.pointerType === "touch") return;
-        onHoverOut();
-      }}
-    >
-      <p className="px-2 pb-1.5 text-[13px] font-medium text-zinc-500">
-        {group}
-      </p>
-      <GroupEntries
-        group={group}
-        permitted={permitted}
-        pathname={pathname}
-        onNavigate={onClose}
-      />
-    </div>,
-    document.body,
-  );
-}
-
-/** `"Open to work"` -> `"open-to-work"`, for the panel ids `aria-controls` names. */
-const slug = (group: AdminGroup) => group.toLowerCase().replace(/\s+/g, "-");
-
-/**
- * The admin's model index, as a rail on desktop and a drawer below `lg`.
+ * `permitted` arrives as a `string[]` because a Set does not survive the
+ * server/client boundary; the Set is built here, once per change of the array.
+ * `counts` is a plain object for the same reason and holds only what the layout
+ * judged cheap to ask for.
  *
- * Grouped by area, in registry order, so the sidebar and the index page put the
- * same models in the same places.
- *
- * **One group is open at a time.** Twenty-one screens in eight groups is a list
- * that runs past the fold on a laptop, which made the group headings decoration
- * -- they named the sections but could not put one away. Holding a single
- * `AdminGroup | null` rather than a set is the whole of the behaviour: opening
- * Legal closes Open to work because there is nowhere for the second value to
- * go.
- *
- * **The rail also collapses**, to a strip of group icons whose entries arrive
- * in a flyout. That state is a cookie read by the layout, so the first paint is
- * already the right width -- see `admin-shell.tsx`.
- *
- * The public site's drawer is dismissed by drag, backdrop and Escape and has no
- * close button. This one keeps a close button on purpose: the admin is a tool
- * rather than a reading surface, it is used with a pointer far more often than
- * a thumb, and there is no navbar toggle left on screen once it is open.
+ * Jump is a button carrying `data-admin-jump`; `JumpPalette` listens for clicks
+ * on that attribute, so neither component has to hold the other.
  */
 export function AdminSidebar({
   signedInAs,
   isSuperuser,
   permitted: permittedKeys,
+  counts,
   mini,
   onToggleMini,
 }: {
   signedInAs: string;
-  /** Superuser or staff. Computed in the layout -- see `AdminShell`. */
+  /** Computed in the layout -- see `AdminShell`. */
   isSuperuser: boolean;
   /** Registry keys this account may open, from the layout. */
   permitted: string[];
+  counts: Record<string, number>;
   mini: boolean;
   onToggleMini: () => void;
 }) {
-  const [drawer, setDrawer] = useState(false);
   const pathname = usePathname();
-
-  /*
-   * The array becomes a Set once per change of the array, not once per row.
-   * The rail asks `has` for every entry in every group on every render, and
-   * the array arrives from the server because a Set does not cross that
-   * boundary -- see `app/admin/layout.tsx`.
-   */
+  const [sheet, setSheet] = useState(false);
   const permitted = useMemo(() => new Set(permittedKeys), [permittedKeys]);
+  const areas = useMemo(() => railAreas(permitted), [permitted]);
 
-  /*
-   * A group with nothing in it is not drawn at all.
-   *
-   * Not disabled and not empty: a heading that opens onto nothing tells
-   * somebody there is an area of this admin they are being kept out of, which
-   * is a map they were not given. It also decides the footer's count, so the
-   * rail never claims more screens than it lists.
-   */
-  const groups = ADMIN_GROUPS.filter((group) => navItemsInGroup(group, permitted).length > 0);
+  // View site hides the admin rather than unmounting it; the sheet must not be
+  // open over it when the reader comes back.
+  useClosedWhenHidden(() => setSheet(false));
 
-  /*
-   * The open group follows the route, and a manual choice survives until the
-   * route leaves the group.
-   *
-   * Adjusted during render rather than in an effect. An effect would paint the
-   * group shut for one frame on arrival and then open it, which is a flicker on
-   * every navigation into a different area. Navigating *within* a group does
-   * not touch it -- `active` has not changed -- so somebody who collapsed the
-   * group they are working in keeps it collapsed. Landing on `/admin` closes
-   * everything, which is right: the index is not inside a group.
-   */
-  const active = groupForPath(pathname);
-  const [openGroup, setOpenGroup] = useState<AdminGroup | null>(active);
-  const [lastActive, setLastActive] = useState<AdminGroup | null>(active);
-  if (active !== lastActive) {
-    setLastActive(active);
-    setOpenGroup(active);
-  }
-
-  const [flyout, setFlyout] = useState<{
-    group: AdminGroup;
-    anchor: HTMLElement;
-    keyboard: boolean;
-  } | null>(null);
-
-  // View site hides the admin rather than unmounting it; the drawer and the
-  // flyout must not be open over it when the reader comes back.
-  useClosedWhenHidden(() => {
-    setDrawer(false);
-    setFlyout(null);
-  });
-
-  /*
-   * A grace period between the icon and the panel.
-   *
-   * There are four pixels of gap between them, and a pointer crossing that gap
-   * leaves both elements for a frame. Closing on that `pointerleave` makes the
-   * menu impossible to reach with anything but a perfectly straight cursor.
-   */
-  const closeTimer = useRef<number | null>(null);
-  const cancelClose = useCallback(() => {
-    if (closeTimer.current === null) return;
-    window.clearTimeout(closeTimer.current);
-    closeTimer.current = null;
-  }, []);
-
-  const closeFlyout = useCallback(() => {
-    cancelClose();
-    setFlyout(null);
-    // Back to whatever the URL says, so `aria-expanded` keeps describing the
-    // group whose screen is actually open.
-    setOpenGroup(active);
-  }, [active, cancelClose]);
-
-  const closeFlyoutSoon = useCallback(() => {
-    cancelClose();
-    closeTimer.current = window.setTimeout(closeFlyout, 140);
-  }, [cancelClose, closeFlyout]);
-
-  const openFlyout = useCallback(
-    (group: AdminGroup, anchor: HTMLElement, keyboard: boolean) => {
-      cancelClose();
-      setFlyout({ group, anchor, keyboard });
-      setOpenGroup(group);
+  const initials = signedInAs.slice(0, 2);
+  const tabs = [
+    { key: "overview", label: "Overview", href: "/admin", icon: "home" as const, show: true },
+    {
+      key: "blog-post",
+      label: "Blog",
+      href: "/admin/blog-post",
+      icon: "doc" as const,
+      show: permitted.has("blog-post"),
     },
-    [cancelClose],
-  );
-
-  useEffect(() => cancelClose, [cancelClose]);
-
-  /**
-   * Whether a flyout is the right answer to this gesture.
-   *
-   * Only when the rail is collapsed *and* it is a rail: below `lg` the same
-   * markup is a 16rem drawer with every label visible, where the accordion is
-   * the disclosure and a menu flying out of the side of it would be nonsense.
-   * Asked at the moment of the gesture, so nothing renders from it.
-   */
-  const flyable = () => mini && window.matchMedia(WIDE).matches;
-
-  const onGroupClick = (group: AdminGroup, event: React.MouseEvent<HTMLButtonElement>) => {
-    if (flyable()) {
-      // `detail === 0` is a click the keyboard produced. A pointer user can see
-      // where the menu went; someone on Enter needs to be put inside it.
-      if (flyout?.group === group) closeFlyout();
-      else openFlyout(group, event.currentTarget, event.detail === 0);
-      return;
-    }
-    setOpenGroup((current) => (current === group ? null : group));
-  };
+    {
+      key: "project",
+      label: "Projects",
+      href: "/admin/project",
+      icon: "grid" as const,
+      show: permitted.has("project"),
+    },
+  ].filter((tab) => tab.show);
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setDrawer(true)}
-        className="lg:hidden fixed top-2.5 left-3 z-40 inline-flex h-9 w-9 items-center justify-center rounded-full text-zinc-300 transition-colors hover:bg-zinc-900 hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
-        aria-label="Open admin navigation"
-      >
-        <MenuIcon height={18} width={18} />
-      </button>
+      <nav className="admin-rail" data-mini={mini} aria-label="Admin sections">
+        <div className="admin-rail-head">
+          <Link href="/admin" className="admin-brand">
+            <span className="admin-av" aria-hidden="true">
+              {initials}
+            </span>
+            <span className="admin-brand-t">Admin</span>
+          </Link>
+        </div>
 
-      {drawer && (
         <button
           type="button"
-          aria-label="Close admin navigation"
-          onClick={() => setDrawer(false)}
-          className="admin-fade lg:hidden fixed inset-0 z-40 bg-[var(--fh-scrim)] backdrop-blur-sm"
-        />
-      )}
+          className="admin-jump"
+          data-admin-jump
+          aria-label="Jump to a screen or record"
+        >
+          <Glyph name="search" />
+          <span className="admin-jump-lbl">Jump to</span>
+          <span className="admin-kbd">Ctrl K</span>
+        </button>
 
-      <nav
-        /*
-          `overflow-hidden` is what makes the collapse a clip rather than a
-          reflow: every label stays in the tree at its full width and the edge
-          of the rail simply arrives at it. Rebuilding the rows for the narrow
-          state would move the icons, and moving icons is the one thing a
-          collapse must not do -- they are the landmark being tracked.
-        */
-        className={cn(
-          "admin-rail-shift fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-hidden border-r border-zinc-800 bg-black lg:translate-x-0",
-          mini ? "lg:w-18" : "lg:w-64",
-          drawer ? "translate-x-0" : "-translate-x-full",
-        )}
-        aria-label="Admin sections"
-      >
-        <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-zinc-800 px-4">
-          <Link
-            href="/admin"
-            onClick={() => setDrawer(false)}
-            className="flex min-w-0 items-center gap-2.5 rounded-md text-zinc-200 transition-colors hover:text-indigo-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
-          >
-            <Mark className="h-4 w-7 shrink-0" />
-            <span
-              className="admin-rail-label truncate font-display text-[15px] font-medium tracking-[-0.01em] whitespace-nowrap"
-              data-hidden={mini}
-            >
-              Admin
+        <div className="admin-rail-body">
+          <RailList areas={areas} pathname={pathname} counts={counts} />
+        </div>
+
+        <button
+          type="button"
+          className="admin-rail-collapse"
+          onClick={onToggleMini}
+          aria-expanded={!mini}
+          aria-label={mini ? "Expand the sidebar" : "Collapse the sidebar"}
+        >
+          <Glyph name="rail" />
+          <span className="admin-rail-collapse-t">Collapse</span>
+        </button>
+
+        <div className="admin-rail-foot">
+          <span className="admin-av" aria-hidden="true">
+            {initials}
+          </span>
+          <span className="admin-rail-who">
+            <span className="admin-rail-who-name">{signedInAs}</span>
+            {/* The role, then what this account can open. A superuser's access
+                does not come from the screens at all, so a count beside it
+                would read as a coincidence rather than a rule. */}
+            <span className="admin-meta">
+              {ROLE_LABEL[adminRole(isSuperuser)]}
+              {isSuperuser ? "" : ` · ${permitted.size} ${permitted.size === 1 ? "screen" : "screens"}`}
             </span>
+          </span>
+          <Link href="/" className="admin-ib admin-rail-site" aria-label="Open the site">
+            <svg className="admin-i" viewBox="0 0 24 24" aria-hidden="true">
+              <path d={PATH.out} />
+            </svg>
           </Link>
-
-          <button
-            type="button"
-            onClick={() => setDrawer(false)}
-            className="lg:hidden ml-auto flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-900 hover:text-zinc-100"
-            aria-label="Close admin navigation"
-          >
-            <CloseIcon height={16} width={16} />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-x-hidden overflow-y-auto px-2 py-3">
-          <ul className="space-y-0.5">
-            {groups.map((group) => {
-              const Icon = GROUP_ICON[group];
-              const open = openGroup === group;
-              const holdsActive = active === group;
-              const panelId = `admin-group-${slug(group)}`;
-
-              return (
-                <li key={group}>
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    aria-controls={panelId}
-                    onClick={(event) => onGroupClick(group, event)}
-                    /*
-                      Hover is for pointers that hover. A touch fires
-                      `pointerenter` on tap and `pointerleave` on lift, so
-                      without the guard a tap opened the menu and the click
-                      that followed closed it again -- on a tablet held wide
-                      enough for the rail, the collapsed rail simply did not
-                      work. Tapping goes through `onClick` like a keyboard
-                      press does.
-                    */
-                    onPointerEnter={(event) => {
-                      if (event.pointerType === "touch") return;
-                      if (flyable()) openFlyout(group, event.currentTarget, false);
-                    }}
-                    onPointerLeave={(event) => {
-                      if (event.pointerType === "touch") return;
-                      if (flyout) closeFlyoutSoon();
-                    }}
-                    className={cn(
-                      "admin-group-toggle flex w-full cursor-pointer items-center gap-2.5 rounded-md py-2 pr-2 pl-2.5 text-left text-sm transition-colors hover:bg-zinc-900/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400",
-                      holdsActive ? "text-zinc-100" : "text-zinc-400 hover:text-zinc-200",
-                    )}
-                  >
-                    <Icon
-                      className={cn("shrink-0", holdsActive && "text-indigo-400")}
-                      height={16}
-                      width={16}
-                    />
-                    {/*
-                      Opacity, never `display`. The label is what gives this
-                      button its accessible name, so dropping it in the
-                      collapsed rail would leave eight buttons called nothing --
-                      and a name put back with `aria-label` is a second copy of
-                      a string the registry already owns.
-                    */}
-                    <span
-                      className="admin-rail-label min-w-0 flex-1 truncate whitespace-nowrap"
-                      data-hidden={mini}
-                    >
-                      {group}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "shrink-0 text-[0.6875rem] text-zinc-600 tabular-nums",
-                        mini && "lg:hidden",
-                      )}
-                    >
-                      {navItemsInGroup(group, permitted).length}
-                    </span>
-                    <ChevronIcon
-                      aria-hidden="true"
-                      className={cn("admin-chevron shrink-0 text-zinc-600", mini && "lg:hidden")}
-                      height={13}
-                      width={13}
-                    />
-                  </button>
-
-                  {/*
-                    `inert` rather than trusting the collapse: a `0fr` row is
-                    invisible and still focusable, so without it Tab walks
-                    through the entries of every closed group.
-                  */}
-                  <div
-                    id={panelId}
-                    data-open={open}
-                    data-mini={mini}
-                    inert={!open}
-                    className="admin-accordion"
-                  >
-                    <div className="admin-accordion-inner">
-                      <div className="mt-0.5 mb-1 ml-[1.4375rem] border-l border-zinc-800 pl-2">
-                        <GroupEntries
-                          group={group}
-                          permitted={permitted}
-                          pathname={pathname}
-                          onNavigate={() => setDrawer(false)}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-
-        {/* Its own row, and `lg` only. The collapse belongs to the rail rather
-            than to the drawer, and a 4.5rem header has no room for a second
-            control beside the mark. */}
-        <div className="hidden shrink-0 border-t border-zinc-800 px-2 py-2 lg:block">
-          <button
-            type="button"
-            onClick={onToggleMini}
-            aria-expanded={!mini}
-            aria-label={mini ? "Expand the sidebar" : "Collapse the sidebar"}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-md py-2 pr-2 pl-2.5 text-left text-sm text-zinc-500 transition-colors hover:bg-zinc-900/60 hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
-          >
-            <RailIcon className="shrink-0" height={16} width={16} />
-            <span
-              aria-hidden="true"
-              className="admin-rail-label truncate whitespace-nowrap"
-              data-hidden={mini}
-            >
-              Collapse
-            </span>
-          </button>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2.5 border-t border-zinc-800 px-4 py-3">
-          <span
-            aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-[0.625rem] font-medium tracking-wide text-zinc-400 uppercase"
-          >
-            {signedInAs.slice(0, 2)}
-          </span>
-          <span className="admin-rail-label min-w-0 flex-1" data-hidden={mini}>
-            <span className="block truncate text-xs text-zinc-300">{signedInAs}</span>
-            {/* The role, then what this account can open -- not what the admin
-                holds. The two differ for everybody but a superuser, and the
-                smaller number is the one that describes the rail above it.
-
-                The role is here because the count alone said how much without
-                saying what kind, and that is the half that matters: a
-                superuser's access does not come from these screens at all, so
-                a number beside an account that answers yes to everything reads
-                as a coincidence rather than as a rule. "all screens" for the
-                same reason, and it is the word the Access list already uses. */}
-            <span className="block truncate text-[0.6875rem] text-zinc-600">
-              {ROLE_LABEL[adminRole(isSuperuser)]} ·{" "}
-              {isSuperuser
-                ? "all screens"
-                : `${permitted.size} ${permitted.size === 1 ? "screen" : "screens"}`}
-            </span>
-          </span>
         </div>
       </nav>
 
-      {flyout && (
-        <GroupFlyout
-          key={flyout.group}
-          group={flyout.group}
-          permitted={permitted}
-          anchor={flyout.anchor}
-          autoFocus={flyout.keyboard}
-          pathname={pathname}
-          onClose={closeFlyout}
-          onHoverIn={cancelClose}
-          onHoverOut={closeFlyoutSoon}
-        />
+      <nav
+        className="admin-tabbar"
+        aria-label="Admin"
+        style={{ "--admin-tabs": tabs.length + 2 } as React.CSSProperties}
+      >
+        {tabs.map((tab) => (
+          <Link
+            key={tab.key}
+            href={tab.href as Route}
+            className="admin-tabbar-item"
+            aria-current={
+              tab.key === "overview" ? (pathname === "/admin" ? "page" : undefined) : isCurrent({ matches: [tab.href] }, pathname) ? "page" : undefined
+            }
+          >
+            <Glyph name={tab.icon} />
+            {tab.label}
+          </Link>
+        ))}
+        <button type="button" className="admin-tabbar-item" data-admin-jump>
+          <Glyph name="search" />
+          Jump
+        </button>
+        <button
+          type="button"
+          className="admin-tabbar-item"
+          aria-expanded={sheet}
+          aria-controls="admin-more"
+          onClick={() => setSheet((open) => !open)}
+        >
+          <Glyph name="dots" />
+          More
+        </button>
+      </nav>
+
+      {sheet && (
+        <>
+          <button
+            type="button"
+            className="admin-more-back"
+            aria-label="Close the screen list"
+            onClick={() => setSheet(false)}
+          />
+          <div id="admin-more" className="admin-more-panel" role="dialog" aria-label="All screens">
+            <RailList
+              areas={areas}
+              pathname={pathname}
+              counts={counts}
+              onNavigate={() => setSheet(false)}
+            />
+          </div>
+        </>
       )}
     </>
   );

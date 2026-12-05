@@ -70,7 +70,14 @@ const submit = async () => {
     .locator('form:has(button[type="submit"]:text-matches("Save|Create"))')
     .locator('button[type="submit"]')
     .click();
-  await page.waitForTimeout(1600);
+  // A fixed pause is shorter than a dev-server save of the profile form; the
+  // toast is what says the write has landed (or was refused).
+  await page
+    .getByText(/Saved\.|No changes to save|could not|not saved/i)
+    .first()
+    .waitFor({ timeout: 30000 })
+    .catch(() => {});
+  await page.waitForTimeout(600);
 };
 
 /**
@@ -320,7 +327,9 @@ try {
 
   // --- remove the middle row, and check it is matched by id -----------------
   const ids = added.map((row) => String(row.id));
+  // Removing a row asks first; confirming is part of removing it.
   await page.locator('button[aria-label="Remove step 2"]').click();
+  await page.locator('#confirm-dialog button:has-text("Remove")').click({ timeout: 1500 }).catch(() => {});
   await submit();
 
   const remaining = await children(
@@ -363,6 +372,7 @@ try {
   const rowCount = await page.locator('button[aria-label^="Remove step"]').count();
   for (let index = 0; index < rowCount; index++) {
     await page.locator('button[aria-label^="Remove step"]').first().click();
+    await page.locator('#confirm-dialog button:has-text("Remove")').click({ timeout: 1500 }).catch(() => {});
   }
   await submit();
 
@@ -393,8 +403,10 @@ try {
   await page.waitForTimeout(1000);
   await page.locator('button:has-text("Delete")').first().click();
   await page.waitForTimeout(600);
-  await page.locator('[aria-labelledby="confirm-dialog-title"] button').last().click();
-  await page.waitForTimeout(2000);
+  await page.locator('[aria-labelledby="admin-delete-title"] button').last().click();
+  // The toast says the delete landed; a dev-server delete outlasts a fixed pause.
+  await page.getByText(/deleted\./i).first().waitFor({ timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(600);
 
   const parentGone = await db
     .select({ id: application.id })

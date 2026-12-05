@@ -38,15 +38,44 @@ months, None".
 an entry without a form descriptor is a screen that cannot be opened.
 
 The chrome around them is `components/admin/admin-shell.tsx`: a client wrapper
-holding one piece of state — whether the rail is collapsed — with the topbar and
+holding one piece of state -- whether the rail is collapsed -- with the topbar and
 the page passed through as `ReactNode`, so both stay server components. The rail
-groups the registry into an accordion that opens **one group at a time**, and
-collapses to a strip of icons whose entries arrive in a flyout beside them. Two
-things about it are easy to undo by accident: the open group is adjusted *during
-render* from the pathname rather than in an effect — an effect paints the group
-shut for a frame on every navigation into a new area — and a collapsed panel
-carries `inert`, because a `0fr` grid row is invisible and still focusable.
-`scripts/check-admin-nav.mjs` holds both, and the cookie round trip with them.
+is six fixed, titled groups (Workspace, Content, About, Open to work, Site,
+People) from `lib/admin/rail-groups.ts`, which folds the registry's eleven
+groups into them and Settings' sections into one Vocabularies row; there is no
+accordion and no flyout. Three widths, all CSS in `styles/admin-shell.css`: 248px
+from 1024 (collapsible to 60px by a cookie the layout reads, so the first paint
+is right), a 60px icon rail from 768 whatever the cookie says, and under 768 no
+rail but a bottom tab bar whose More opens the same list as a sheet. Jump is a
+button carrying `data-admin-jump`. `scripts/check-admin-nav.mjs` holds the
+groups, the current marker, the three widths and the cookie round trip.
+
+The index page's "Pick up where you left off" reads `app.admin_change` only for
+a superuser, and `recentFromChangeLog` refuses anybody else itself; everyone
+else gets the two tables that carry their own `updated_at`. Every count and list
+in `lib/admin/overview.ts` asks `can(view)` per model before it builds a query.
+
+**A status is a shape, and the shape comes from the row's token.** A list column
+of `kind: "status"` carries `tone`, the colour token its vocabulary entry holds,
+and `lib/admin/status-shape.ts` maps the token to filled (done), dashed (plan),
+struck (stop) or the plain outline. It never reads a label or a slug -- both are
+editorial -- and `status-shape.test.ts` holds the map against the tokens the
+schema allows. `chips` on a list descriptor draws one link per vocabulary entry
+with its row count (`fetchStatusChips`), setting the same `?status=` filter the
+dropdown would, so the filter stays the one way a list is narrowed; only
+projects declare it.
+
+**The vocabularies are listed together, and each is still its own route.**
+`components/admin/vocabulary-list.tsx` draws every vocabulary the account may
+view beside the one open, one `<nav aria-label="<section> settings">` per
+section. It only links: each screen keeps its registry entry, `view` gate and
+grant row, so there is nothing for it to widen.
+
+**"Save and add another" is an intent, not a second action.** The form posts
+`__intent=add` and `saveRecord` honours it only where `permits(add)` holds,
+answering with `next`; the client leaves by a full navigation so the add form
+starts empty. The button is `type="button"` that calls `requestSubmit()`: the
+harnesses and Ctrl S both look for the form's one submit button.
 
 ## Every model has full CRUD, with a few exceptions
 
@@ -173,6 +202,24 @@ Neither creates nor deletes its rows. A `public_access` row is written by a
 sign-in, and deleting one silently restores full access — both columns default
 to true — which is a permission change wearing the clothes of a tidy-up.
 
+**A moderator may silence a reader, not the owner.** Change on Public access
+used to switch off the owner's own commenting and guestbook. The form now loads
+the account's superuser flag as a read-only `display` field (`isOwner`), and
+`validate` refuses a non-superuser any save that leaves either switch off on an
+owner's row -- the Users form's outranking guard, on the other screen. The flag
+reaches the rule only through `valuesForValidation`, from the stored row, so a
+posted value is never believed. Having a `validate` takes bulk change off this
+screen, which is accepted: a bulk write does not run the rule.
+
+**The staff seed is bounded by whoever saves.** Ticking Editor on an account
+with no grants seeds the default preset cut down to the actor's own grants
+(`grantsWithin`, `lib/auth/grant-scope.ts`, asked through `can`); a superuser
+seeds the whole preset. `afterSave` receives `seedDefaultGrants` already bound
+to the actor in `saveRecord`, so a descriptor can neither omit the actor nor
+name another, and never handles a grant map. Before this, change on Users was a
+way to mint content write and delete for any account, a second one of your own
+included.
+
 ## One screen is not a descriptor
 
 `/admin/access` is the exception to "add a screen by adding a descriptor", and
@@ -266,6 +313,29 @@ Not logged: image description edits that change nothing else, the grant seed
 `afterSave` writes for a new staff account (outside the transaction), a
 reader deleting their own comment, and backup restore in `lib/actions/` (not
 an admin transaction; a restore replaces this table too).
+
+## Many rows at once
+
+`bulkRecords` (`lib/actions/admin.ts`) sets a status, features or unfeatures,
+or deletes, on up to `BULK_CAP` (100) rows of one screen. The rules are pure in
+`lib/admin/bulk.ts` and read by both the list page (to decide what to draw) and
+the action (to refuse): `parseBulkRequest` refuses the whole post for any id
+that is not a uuid and a delete without `confirm=yes`; `bulkPermission` maps
+delete to `delete` and the rest to `change`; `bulkOffer` asks `permits` and
+refuses singletons, custom screens and models whose form has a `validate` rule
+(a bulk change does not run it). Status is the field behind the list's chips,
+featured the checkbox on `is_featured`. Each row is locked in id order inside
+one transaction, read and diffed through the form's loaders and logged by
+`recordChange`; a delete is `deleteInTransaction`, the body `deleteRecord`
+runs, with images released by the reference-counted cleanup after the commit.
+A guestbook message's delete is `"superuser"`, single and bulk alike.
+
+The jump palette's record search is `jumpSearch` (`lib/actions/admin-jump.ts`):
+`getStaffUser`, a per-account limit (`jumpTooFast`, in memory because a search
+writes no row to count), then `jumpTargets` (`lib/admin/jump-targets.ts`) --
+screens the actor may view, Users/Access/History for a superuser only, never
+the guestbook, comments or public access -- matching one name column per screen
+with an escaped, bound `ILIKE`, and returning `{ model, id, title, href }` only.
 
 ## A grant is not a cascade
 
@@ -406,8 +476,12 @@ should write twice.
   controls set their native inputs from React state and fire no `input` event.
   It intercepts reload, close and external URLs (`beforeunload`) and in-app anchor
   clicks (a capture-phase listener plus `useConfirm`); it is off while a save or
-  delete is in flight, and **the back and forward buttons are not intercepted** --
-  the App Router has no reliable API for it. `check-form-reset.mjs` proves it
+  delete is in flight, and the back and forward buttons are caught too: a
+  capture-phase `popstate` listener on `window` runs before the App Router's own
+  and stops it, steps back with `history.go` (the Navigation API's entry index
+  says how far; one step back where the browser has none), swallows that step's
+  own `popstate`, and asks. "Leave" repeats the step with the guard standing
+  aside. `check-form-reset.mjs` proves it
   offline, including a drawn select and `beforeunload`.
 - **A save from a stale form is refused, not merged.** `RecordForm` posts
   `recordVersion(values, inlineRows)` as a hidden `__version` (outside the

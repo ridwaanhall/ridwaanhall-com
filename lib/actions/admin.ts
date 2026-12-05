@@ -25,7 +25,8 @@ import { deleteSnapshot, diffForLog } from "@/lib/admin/change-log";
 import { recordChange } from "@/lib/admin/change-log-write";
 import { loadFormValues } from "@/lib/admin/record";
 import { isCurrentVersion, postedVersion, recordVersion, STALE_RECORD } from "@/lib/admin/record-version";
-import { formModelFor } from "@/lib/admin/models";
+import { formModelFor, listModelFor } from "@/lib/admin/models";
+import { bulkFields, bulkOffer, bulkPermission, offers, parseBulkRequest } from "@/lib/admin/bulk";
 import { blockedDeleteMessage } from "@/lib/admin/blockers";
 import { seedDefaultGrants } from "@/lib/auth/grants";
 import { adminPath, ADMIN_ENTRIES_BY_KEY } from "@/lib/admin/registry";
@@ -66,7 +67,16 @@ import { isUuid } from "@/lib/utils/uuid";
  */
 
 export type SaveResult =
-  | { ok: true; notice: string }
+  | {
+      ok: true;
+      notice: string;
+      /**
+       * Where the form goes next, set by "Save and add another". The client
+       * does a full navigation to it, so the new form starts empty rather
+       * than inheriting the state of the one just saved.
+       */
+      next?: string;
+    }
   | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 /**
@@ -290,6 +300,16 @@ export async function saveRecord(
   }
 
   /*
+   * "Save and add another" rides in the form as an intent, so it is input like
+   * the id: it is honoured only where this account may add, which is the same
+   * question the Add button asks, and otherwise the save behaves as a plain one.
+   */
+  const next =
+    data.get("__intent") === "add" && permits(actor, key, "add", model)
+      ? `${adminBase(model)}/new`
+      : undefined;
+
+  /*
    * The version the form was drawn from, posted as a hidden input. Only an
    * update has one to compare; a missing one is refused before anything is
    * fetched or uploaded -- see `isCurrentVersion` for why that is not "no check".
@@ -377,7 +397,7 @@ export async function saveRecord(
     }
     const imagesUntouched = Object.keys(images.values).length === 0 && images.stale.length === 0;
     if (imagesUntouched && (await changesNothing(model, id, stored, values, data, images.alts))) {
-      return { ok: true, notice: "No changes to save." };
+      return { ok: true, notice: "No changes to save.", next };
     }
   }
 
@@ -613,7 +633,9 @@ export async function saveRecord(
     await model.afterSave(values, {
       id: parentId,
       created: id === null,
-      seedDefaultGrants,
+      // Bound to whoever is saving, so the seed can only hand on what they
+      // hold: change on Users is not a way to mint content write access.
+      seedDefaultGrants: (accountId) => seedDefaultGrants(accountId, actor),
     });
   }
 
@@ -621,15 +643,15 @@ export async function saveRecord(
   const base = adminBase(model);
   if (id !== null) {
     revalidatePath(`${base}/${id}`);
-    return { ok: true, notice: "Saved." };
+    return { ok: true, notice: "Saved.", next };
   }
 
   // Outside the `try`: `redirect` works by throwing, and catching it there would
   // turn a successful save into "Something went wrong". The cast is because
   // `base` is composed from registry data rather than written as a literal, so
   // it does not narrow to a typed route on its own.
-  if (created !== null) redirect(`${base}/${created}` as Route);
-  return { ok: true, notice: "Created." };
+  if (created !== null && !next) redirect(`${base}/${created}` as Route);
+  return { ok: true, notice: "Created.", next };
 }
 
 /**
@@ -698,71 +720,81 @@ const FOREIGN_KEY_VIOLATION = "23503";
  * key is not a permission this application is asked about.
  */
 async function deleteWithChildren(model: AdminFormModel, id: string, actor: AdminActor): Promise<void> {
+  await db.transaction(async (tx) => {
+    await deleteInTransaction(tx, model, id, actor);
+  });
+}
+
+/**
+ * The body of `deleteWithChildren`, on a transaction the caller owns, so a bulk
+ * delete runs every record's through one: a row a foreign key refuses rolls
+ * the whole batch back rather than leaving half of a selection deleted.
+ */
+async function deleteInTransaction(tx: Executor, model: AdminFormModel, id: string, actor: AdminActor): Promise<boolean> {
   const targets = cascadeTargets(model);
 
-  await db.transaction(async (tx) => {
-    /*
-     * The parent row is locked first, then its children touched -- the order
-     * `saveRecord` takes its locks in. Taken the other way round, a save and a
-     * delete of the same record could each hold what the other waits for, and
-     * Postgres would end one of them with a deadlock (`40P01`).
-     */
-    const [locked] = await tx.select({ id: model.pk }).from(model.from).where(eq(model.pk, id)).for("update");
+  /*
+   * The parent row is locked first, then its children touched -- the order
+   * `saveRecord` takes its locks in. Taken the other way round, a save and a
+   * delete of the same record could each hold what the other waits for, and
+   * Postgres would end one of them with a deadlock (`40P01`).
+   */
+  const [locked] = await tx.select({ id: model.pk }).from(model.from).where(eq(model.pk, id)).for("update");
 
-    /*
-     * Named in the change history before it goes: its label and slug, read
-     * under the lock, and nothing else -- see `deleteSnapshot`. On this
-     * transaction, so a delete that a foreign key refuses logs nothing.
-     */
-    if (locked) {
-      const values = await loadFormValues(model, id, tx);
-      await recordChange(tx, actor, {
-        modelKey: model.key,
-        recordId: id,
-        action: "delete",
-        changes: values ? deleteSnapshot(model, values) : {},
-      });
+  /*
+   * Named in the change history before it goes: its label and slug, read
+   * under the lock, and nothing else -- see `deleteSnapshot`. On this
+   * transaction, so a delete that a foreign key refuses logs nothing.
+   */
+  if (locked) {
+    const values = await loadFormValues(model, id, tx);
+    await recordChange(tx, actor, {
+      modelKey: model.key,
+      recordId: id,
+      action: "delete",
+      changes: values ? deleteSnapshot(model, values) : {},
+    });
+  }
+
+  for (const target of targets) {
+    if (target.selfReference) {
+      /*
+       * `reply_to` and `parent_id` are unbounded, so the branch is walked
+       * rather than assumed to be one level deep.
+       *
+       * `union`, not `union all`: Postgres then discards a row the walk has
+       * already produced, so the recursion ends even if the data holds a
+       * cycle (A under B, B under A). With `union all` that pair was walked
+       * forever, holding a connection inside this transaction. The forms
+       * refuse a cycle on the way in; this is what stops one that got in
+       * some other way from hanging a delete.
+       */
+      await tx.execute(sql`
+        with recursive branch as (
+          select ${target.pk} as id from ${target.table} where ${target.fk} = ${id}
+          union
+          select child.id
+          from ${target.table} as child
+          join branch on child.${sql.raw(`"${target.fk.name}"`)} = branch.id
+        )
+        delete from ${target.table} where ${target.pk} in (select id from branch)
+      `);
+      continue;
     }
 
-    for (const target of targets) {
-      if (target.selfReference) {
-        /*
-         * `reply_to` and `parent_id` are unbounded, so the branch is walked
-         * rather than assumed to be one level deep.
-         *
-         * `union`, not `union all`: Postgres then discards a row the walk has
-         * already produced, so the recursion ends even if the data holds a
-         * cycle (A under B, B under A). With `union all` that pair was walked
-         * forever, holding a connection inside this transaction. The forms
-         * refuse a cycle on the way in; this is what stops one that got in
-         * some other way from hanging a delete.
-         */
-        await tx.execute(sql`
-          with recursive branch as (
-            select ${target.pk} as id from ${target.table} where ${target.fk} = ${id}
-            union
-            select child.id
-            from ${target.table} as child
-            join branch on child.${sql.raw(`"${target.fk.name}"`)} = branch.id
-          )
-          delete from ${target.table} where ${target.pk} in (select id from branch)
-        `);
-        continue;
-      }
-
-      const children = await tx
-        .select({ id: target.pk })
-        .from(target.table)
-        .where(eq(target.fk, id));
-      if (children.length > 0) {
-        // Ids stay strings. They were coerced with `Number` when keys were
-        // serial, and a uuid through that is `NaN`.
-        await tx.delete(target.table).where(inArray(target.pk, children.map((row) => String(row.id))));
-      }
+    const children = await tx
+      .select({ id: target.pk })
+      .from(target.table)
+      .where(eq(target.fk, id));
+    if (children.length > 0) {
+      // Ids stay strings. They were coerced with `Number` when keys were
+      // serial, and a uuid through that is `NaN`.
+      await tx.delete(target.table).where(inArray(target.pk, children.map((row) => String(row.id))));
     }
+  }
 
-    await tx.delete(model.from).where(eq(model.pk, id));
-  });
+  await tx.delete(model.from).where(eq(model.pk, id));
+  return locked !== undefined;
 }
 
 export async function deleteRecord(key: string, id: string): Promise<SaveResult> {
@@ -809,4 +841,142 @@ export async function deleteRecord(key: string, id: string): Promise<SaveResult>
   // leave nothing to show it. The form navigates back to the list itself and
   // hands this string to `notify()`.
   return { ok: true, notice: "Deleted." };
+}
+
+export type BulkResult = { ok: true; notice: string } | { ok: false; error: string };
+
+const NOT_PERMITTED = "You are not permitted to do that.";
+
+/** Thrown inside a bulk transaction when the chosen status is not a row of its vocabulary. */
+class UnknownChoiceError extends Error {}
+
+/**
+ * Set a status, feature or unfeature, or delete, on up to `BULK_CAP` rows of
+ * one screen.
+ *
+ * **Gated here, as every action is**: `getStaffUser()`, then `permits()` for
+ * the grant the operation needs (`change`, or `delete` -- which also resolves
+ * a `canDelete: "superuser"` descriptor), then `bulkOffer` for whether this
+ * screen has the field at all. A singleton, a custom screen and a `readOnly`
+ * one are refused by those same questions. The list page asked them too, but
+ * only to decide what to draw.
+ *
+ * **Each row goes the way a single save or delete goes**, inside one
+ * transaction for the batch: locked first (in id order, so two batches cannot
+ * deadlock on each other), read back through the form's loaders, diffed by
+ * `diffForLog`, logged by `recordChange` -- and a delete is
+ * `deleteInTransaction`, the body `deleteRecord` runs, with its images handed
+ * to the reference-counted cleanup only after the commit. A row already in the
+ * state asked for is left alone and logs nothing, as an untouched save does.
+ */
+export async function bulkRecords(
+  key: string,
+  _previous: BulkResult | null,
+  data: FormData,
+): Promise<BulkResult> {
+  const actor = await getStaffUser();
+  if (!actor) return { ok: false, error: NOT_PERMITTED };
+
+  const entry = ADMIN_ENTRIES_BY_KEY.get(key);
+  const form = formModelFor(key);
+  const list = listModelFor(key);
+  if (!entry || !form || !list) return { ok: false, error: "Unknown record type." };
+
+  const request = parseBulkRequest(data);
+  if (!request.ok) return request;
+
+  if (!permits(actor, key, bulkPermission(request.op), form)) return { ok: false, error: NOT_PERMITTED };
+  if (!offers(bulkOffer(actor, entry, list, form), request.op)) {
+    return { ok: false, error: "That cannot be done to these records here." };
+  }
+
+  const ids = [...request.ids].sort();
+  const noun = (n: number) => (n === 1 ? entry.label.toLowerCase() : entry.labelPlural.toLowerCase());
+
+  if (request.op === "delete") {
+    // What the records name before they go, so the files can be released once
+    // the delete has committed -- and kept wherever another row still names them.
+    const orphaned: string[] = [];
+    for (const id of ids) {
+      orphaned.push(
+        ...Object.values(await currentImages(form, imageFields(formFieldsFor(form, id)), id)),
+        ...(await inlineImageKeys(form, id)),
+      );
+    }
+
+    const at = { id: null as string | null };
+    let deleted = 0;
+    try {
+      await db.transaction(async (tx) => {
+        for (const id of ids) {
+          at.id = id;
+          if (await deleteInTransaction(tx, form, id, actor)) deleted += 1;
+        }
+      });
+    } catch (error) {
+      if (driverError(error)?.code === FOREIGN_KEY_VIOLATION && at.id) {
+        // The batch rolled back, so nothing went; name the record in the way.
+        const values = await loadFormValues(form, at.id);
+        const name = values ? form.label(values) : `One ${entry.label.toLowerCase()}`;
+        return {
+          ok: false,
+          error: `Nothing was deleted. ${name}: ${await blockedDeleteMessage(getTableName(form.from), at.id)}`,
+        };
+      }
+      throw error;
+    }
+
+    if (orphaned.length > 0) await deleteUnreferenced(orphaned);
+    invalidate(form);
+    return deleted === 0
+      ? { ok: true, notice: "Those records were already gone." }
+      : { ok: true, notice: `${deleted} ${noun(deleted)} deleted.` };
+  }
+
+  const fields = bulkFields(list, form);
+  const field = request.op === "status" ? fields.status : fields.feature;
+  // Unreachable past `offers`, which asked for the same field; kept so the
+  // write below never runs without one.
+  if (!field) return { ok: false, error: "That cannot be done to these records here." };
+  const property = Object.entries(getTableColumns(form.from)).find(([, column]) => column === field.column)?.[0];
+  if (!property) return { ok: false, error: "That cannot be done to these records here." };
+  const value: string | boolean = request.op === "status" ? request.statusId : request.op === "feature";
+
+  let changed = 0;
+  try {
+    await db.transaction(async (tx) => {
+      const vocabulary = list.chips?.vocabulary;
+      if (request.op === "status") {
+        const [known] = vocabulary
+          ? await tx.select({ id: vocabulary.id }).from(vocabulary).where(eq(vocabulary.id, request.statusId)).limit(1)
+          : [];
+        if (!known) throw new UnknownChoiceError();
+      }
+
+      for (const id of ids) {
+        const [locked] = await tx.select({ id: form.pk }).from(form.from).where(eq(form.pk, id)).for("update");
+        if (!locked) continue;
+        const before = await loadStoredRecord(form, id, tx);
+        if (!before || before.values[field.name] === value) continue;
+
+        await tx.update(form.from).set({ [property]: value }).where(eq(form.pk, id));
+
+        const after = await loadStoredRecord(form, id, tx);
+        if (!after) continue;
+        const changes = diffForLog(form, before, after);
+        if (Object.keys(changes).length === 0) continue;
+        await recordChange(tx, actor, { modelKey: form.key, recordId: id, action: "change", changes });
+        changed += 1;
+      }
+    });
+  } catch (error) {
+    if (error instanceof UnknownChoiceError) return { ok: false, error: "That status no longer exists." };
+    throw error;
+  }
+
+  if (changed === 0) return { ok: true, notice: "No changes to save." };
+  invalidate(form);
+  const base = adminBase(form);
+  for (const id of ids) revalidatePath(`${base}/${id}`);
+  return { ok: true, notice: `${changed} ${noun(changed)} updated.` };
 }

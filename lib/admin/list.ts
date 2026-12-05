@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, gte, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, gte, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 
 import {
@@ -40,7 +40,9 @@ export type ColumnKind =
   | "bool"
   | "number"
   | "date"
-  | "datetime";
+  | "datetime"
+  /** A vocabulary label drawn as a shape; needs `tone`. */
+  | "status";
 
 export type ListColumn<Row> = {
   /** Identity, and the value `?sort=` carries. */
@@ -61,6 +63,12 @@ export type ListColumn<Row> = {
   prose?: boolean;
   /** The cell's value. Primitives only, so a descriptor needs no JSX. */
   value: (row: Row) => string | number | boolean | null;
+  /**
+   * For `kind: "status"`: the colour token the row's vocabulary entry carries.
+   * The shape is derived from it (`lib/admin/status-shape.ts`), never from the
+   * label, which is editorial.
+   */
+  tone?: (row: Row) => string | null;
   /**
    * Where the cell links to, if anywhere. Not on the first column, which
    * always links to the row's own record. Built with `adminPath` by the
@@ -188,12 +196,19 @@ export type AdminListModel<Row> = {
    * searching within the screen still narrows what the screen already is.
    */
   baseWhere?: SQL;
+  /**
+   * Chips above the table, one per entry of a status vocabulary, each carrying
+   * how many rows hold it. A chip is a link that sets `filter`, so the filter
+   * stays the one way a list is narrowed and the URL the one place that says so.
+   * The vocabulary's own `position` is the chip order and its `label` the text.
+   */
+  chips?: { filter: string; vocabulary: StatusVocabulary; column: PgColumn };
   /** The row's primary key, for the change-form link. */
   /** The row's uuid, used to build its edit URL. */
   rowId: (row: Row) => string;
 };
 
-const ADMIN_PER_PAGE = 25;
+export const ADMIN_PER_PAGE = 25;
 
 // --- request parameters ------------------------------------------------------
 
@@ -336,6 +351,71 @@ function filterConditions<Row>(model: AdminListModel<Row>, params: ListParams): 
   }
 
   return conditions;
+}
+
+/** A vocabulary that carries a colour token, which is what a chip is drawn from. */
+export type StatusVocabulary = PgTable & {
+  id: PgColumn;
+  slug: PgColumn;
+  label: PgColumn;
+  position: PgColumn;
+  color: PgColumn;
+};
+
+export type StatusChip = {
+  id: string;
+  /** The key: a label is editorial and may be reworded at any time. */
+  slug: string;
+  label: string;
+  tone: string;
+  count: number;
+};
+
+/**
+ * The chips for a list, in vocabulary order, with their row counts.
+ *
+ * Two small queries run together: the vocabulary, and one grouped count over
+ * the list's own table. Counts are over what the screen *is* (`baseWhere`),
+ * not over the reader's search, so a chip says how many there are in all rather
+ * than changing as they type. Rows holding no status are returned as
+ * `unset`, so the chips add up to the total.
+ */
+export async function fetchStatusChips<Row>(
+  model: AdminListModel<Row>,
+): Promise<{ chips: StatusChip[]; total: number; unset: number } | null> {
+  const spec = model.chips;
+  if (!spec) return null;
+  const { vocabulary, column } = spec;
+
+  const [terms, grouped] = await Promise.all([
+    db
+      .select({
+        id: vocabulary.id,
+        slug: vocabulary.slug,
+        label: vocabulary.label,
+        color: vocabulary.color,
+      })
+      .from(vocabulary)
+      .orderBy(asc(vocabulary.position), asc(vocabulary.label)),
+    db
+      .select({ key: column, n: count() })
+      .from(model.from)
+      .where(model.baseWhere)
+      .groupBy(column),
+  ]);
+
+  const byId = new Map(grouped.map((row) => [row.key === null ? null : String(row.key), row.n]));
+  const chips = terms.map((term) => ({
+    id: String(term.id),
+    slug: String(term.slug),
+    label: String(term.label),
+    tone: String(term.color ?? ""),
+    count: byId.get(String(term.id)) ?? 0,
+  }));
+  const unset = byId.get(null) ?? 0;
+  const total = grouped.reduce((sum, row) => sum + row.n, 0);
+
+  return { chips, total, unset };
 }
 
 export type AdminListPage<Row> = {

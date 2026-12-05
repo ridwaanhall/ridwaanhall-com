@@ -58,3 +58,8 @@ export async function commentsTooFast(accountId: string, tx: Executor = db): Pro
     .where(and(eq(comment.accountId, accountId), gt(comment.createdAt, cutoff)));
   return (row?.n ?? 0) >= POSTS_PER_MINUTE;
 }
+
+// The palette's limiter lives in a module with no database or `server-only`
+// import, so the unit suite can load it; it is exported from here so callers
+// ask one place for every limit.
+export { JUMP_CALLS, JUMP_WINDOW_MS, jumpTooFast } from "@/lib/auth/jump-throttle";

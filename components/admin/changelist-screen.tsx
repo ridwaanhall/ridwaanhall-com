@@ -4,12 +4,14 @@ import { Changelist } from "@/components/admin/changelist";
 import {
   distinctChoices,
   fetchAdminList,
+  fetchStatusChips,
   needsLookup,
   readListParams,
   relatedChoices,
   type AdminListModel,
   type FilterChoice,
 } from "@/lib/admin/list";
+import { bulkOffer } from "@/lib/admin/bulk";
 import { formModelFor } from "@/lib/admin/models";
 import type { AdminEntry } from "@/lib/admin/registry";
 import { permits } from "@/lib/auth/permissions";
@@ -47,11 +49,12 @@ export async function ChangelistScreen<Row>({
   model: AdminListModel<Row>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // First: nothing from the URL becomes a query parameter before the gate has
+  // answered. Free, memoised per request; the route above has asked too, and
+  // the `view` check happened there -- this one is about the Add button.
+  const actor = await requireStaff();
   const form = formModelFor(entry.key);
   const listParams = readListParams(model, await searchParams);
-  // Free: memoised per request, and the route above has already asked. The
-  // `view` check happened there; this is only about the Add button.
-  const actor = await requireStaff();
 
   // Filters that read their vocabulary from the data need a query each -- the
   // values present for a `"distinct"` filter, the referenced rows for a foreign
@@ -60,8 +63,9 @@ export async function ChangelistScreen<Row>({
   // out with `Promise.all`.
   const lookups = (model.filters ?? []).filter(needsLookup);
 
-  const [page, ...resolved] = await Promise.all([
+  const [page, chips, ...resolved] = await Promise.all([
     fetchAdminList(model, listParams),
+    fetchStatusChips(model),
     ...lookups.map((filter) =>
       filter.choices === "distinct"
         ? distinctChoices(model.from, filter.column)
@@ -81,6 +85,7 @@ export async function ChangelistScreen<Row>({
       params={listParams}
       page={page}
       filterChoices={filterChoices}
+      chips={chips}
       /*
         The descriptor's answer and this account's, together. A model with no
         form cannot create; one whose descriptor refuses has the reason recorded
@@ -89,6 +94,11 @@ export async function ChangelistScreen<Row>({
         is a truthy string. `permits` is the only reader of that flag.
       */
       canCreate={permits(actor, entry.key, "add", form)}
+      /*
+        What the bulk bar may offer. An affordance only: `bulkRecords` asks the
+        same questions of whatever is posted, which is the gate.
+      */
+      bulk={bulkOffer(actor, entry, model, form)}
     />
   );
 }

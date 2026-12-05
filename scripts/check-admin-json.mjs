@@ -229,7 +229,9 @@ try {
   await page.waitForTimeout(900);
   const entries = await page.locator('button[aria-label^="Remove entry"]').count();
   for (let index = 0; index < entries; index++) {
+    // Removing a row asks first; confirming is part of removing it.
     await page.locator('button[aria-label^="Remove entry"]').first().click();
+    await page.locator('#confirm-dialog button:has-text("Remove")').click({ timeout: 1500 }).catch(() => {});
   }
   await submit();
 

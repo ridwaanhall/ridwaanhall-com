@@ -91,6 +91,7 @@ export default async function AdminCreatePage({ params }: Params) {
         typeLabel={entry.label}
         canSave
         canDelete={false}
+        canAddAnother
         listHref={listHref}
       />
     </div>

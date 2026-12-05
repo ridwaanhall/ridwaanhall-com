@@ -176,6 +176,7 @@ const offenders = [];
 // the gap a broken URL in `routes` would hide in. Tracked so the sweep fails
 // loudly on a not-found page instead of quietly measuring nothing on it.
 const formless = [];
+const READ_ONLY = [/^\/admin\/history\/[^/]+$/];
 let labelCount = 0;
 // Noted while sweeping rather than guessed at: not every model has an image
 // field, and a route picked by its shape would quietly test nothing.
@@ -194,7 +195,10 @@ for (const path of routes) {
   // that one regardless of what `<main>` renders, so an unscoped selector
   // would count it and never see zero.
   const controls = await page.locator("main form input, main form select, main form textarea").count();
-  if (controls === 0) formless.push(path);
+  // The history detail is a superuser read-only before/after diff: it has never
+  // had a form, so there is nothing on it to label. Excluded by its shape, and
+  // only from this count; a real form route still has to render controls.
+  if (controls === 0 && !READ_ONLY.some((shape) => shape.test(path))) formless.push(path);
 
   const labels = await page.evaluate(measure);
   labelCount += labels.length;

@@ -28,16 +28,18 @@ export async function getCv(): Promise<{ cv: Cv; username: string } | null> {
   cacheTag(...CV_TAGS);
   cacheLife("days");
 
-  const [about, work, experiences, education, skills, projects, certifications] = await Promise.all([
-    getAboutData(),
-    getOpenToWorkData(),
+  const about = await getAboutData();
+  if (!about) return null;
+
+  const [work, experiences, education, skills, projects, certifications] = await Promise.all([
+    // Preferred roles and availability are only public while the flag is on.
+    about.is_open_to_work ? getOpenToWorkData() : null,
     getExperiences(),
     getEducation(),
     getSkillsByCategory(),
     getProjects(),
     getCertifications(),
   ]);
-  if (!about) return null;
 
   const cv = buildCv({
     name: about.name,

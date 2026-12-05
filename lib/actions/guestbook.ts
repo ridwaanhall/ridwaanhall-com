@@ -115,7 +115,7 @@ export async function sendMessage(formData: FormData): Promise<ActionResult> {
    * because `notifyNewGuestbookMessage` never rejects: a mail server having a
    * bad day must not stop someone leaving a message.
    */
-  if (created) after(() => void notifyNewGuestbookMessage(created.id));
+  if (created) after(() => notifyNewGuestbookMessage(created.id));
 
   revalidatePath(GUESTBOOK_PATH);
   return { ok: true, notice: replyTo ? "Reply posted." : "Message posted." };

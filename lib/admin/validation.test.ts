@@ -12,6 +12,7 @@ import {
 } from "./form";
 import { legalSectionForm } from "./models/legal";
 import { patchNoteForm, versionProblem } from "./models/patch-notes";
+import { publicAccessForm } from "./models/public-access";
 import { userForm } from "./models/users";
 
 /*
@@ -118,6 +119,53 @@ describe("the users form refuses an editor taking an owner's access", () => {
   it("was blind before: without the stored facts the guard let the deactivation through", async () => {
     const problem = await userForm.validate!(submittedUser(form({ isStaff: "on" })), context({ id: OWNER }));
     assert.equal(problem, null);
+  });
+});
+
+describe("the public-access form refuses a non-owner silencing an owner", () => {
+  const ROW = "33333333-3333-4333-8333-333333333333";
+  const REFUSED = "Only an owner can switch off an owner’s public access.";
+
+  /** A public-access row as `loadStoredRecord` would read it. */
+  const stored = (isOwner: boolean): FormValues => ({
+    user: isOwner ? "owner" : "reader",
+    isOwner,
+    canComment: true,
+    canGuestbook: true,
+  });
+
+  const validateRow = (entries: Record<string, string>, isOwner: boolean, actorIsSuperuser: boolean) => {
+    const parsed = parseFormValues(publicAccessForm, form(entries), ROW);
+    assert.ok(parsed.ok, "the public-access form should parse");
+    assert.equal("isOwner" in parsed.values, false, "the owner flag is never taken from the request");
+    return publicAccessForm.validate!(
+      valuesForValidation(publicAccessForm, ROW, parsed.values, stored(isOwner)),
+      context({ id: ROW, actorIsSuperuser }),
+    );
+  };
+
+  it("refuses a non-owner switching off an owner's commenting", async () => {
+    assert.equal(await validateRow({ canGuestbook: "on" }, true, false), REFUSED);
+  });
+
+  it("refuses a non-owner switching off an owner's guestbook", async () => {
+    assert.equal(await validateRow({ canComment: "on" }, true, false), REFUSED);
+  });
+
+  it("does not believe a posted owner flag over the stored one", async () => {
+    assert.equal(await validateRow({ isOwner: "", canComment: "on" }, true, false), REFUSED);
+  });
+
+  it("allows an owner switching off another owner", async () => {
+    assert.equal(await validateRow({}, true, true), null);
+  });
+
+  it("allows a non-owner switching off a reader", async () => {
+    assert.equal(await validateRow({}, false, false), null);
+  });
+
+  it("allows a non-owner a save that leaves an owner's switches on", async () => {
+    assert.equal(await validateRow({ canComment: "on", canGuestbook: "on" }, true, false), null);
   });
 });
 

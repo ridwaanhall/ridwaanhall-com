@@ -20,10 +20,10 @@ export function SkeletonBar({ className }: { className?: string }) {
  */
 export function ScreenHeadSkeleton({ lead = true, meta = false }: { lead?: boolean; meta?: boolean }) {
   return (
-    <div className="border-b border-zinc-800 pb-7">
-      <SkeletonBar className="h-[clamp(1.9rem,1.5rem+1.4vw,2.6rem)] w-56 max-w-full" />
-      {lead && <SkeletonBar className="mt-3 h-[22px] w-96 max-w-full" />}
-      {meta && <SkeletonBar className="mt-3 h-[22px] w-64 max-w-full" />}
+    <div className="admin-screenhead">
+      <SkeletonBar className="h-[clamp(1.9rem,1.4rem+1.6vw,2.6rem)] w-56 max-w-full" />
+      {lead && <SkeletonBar className="mt-2 h-[18px] w-96 max-w-full" />}
+      {meta && <SkeletonBar className="mt-2 h-[22px] w-64 max-w-full" />}
     </div>
   );
 }

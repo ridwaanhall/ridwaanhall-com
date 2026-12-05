@@ -370,6 +370,12 @@ export type AfterSaveContext = {
    * narrowing somebody made on purpose -- it exists for the account that has
    * just been made staff and would otherwise open an admin whose rail draws
    * nothing, which reads as broken rather than as empty.
+   *
+   * **Already bound to the signed-in actor**, and seeds only what that actor
+   * holds (a superuser, the whole preset). The actor travels inside the
+   * capability rather than as an argument, so a descriptor can neither forget
+   * it nor name somebody else, and never handles a grant map -- the reason
+   * `ValidationContext` carries a boolean rather than the actor.
    */
   seedDefaultGrants: (accountId: string) => Promise<void>;
 };

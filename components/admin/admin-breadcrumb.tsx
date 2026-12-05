@@ -4,7 +4,6 @@ import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { ChevronIcon } from "@/components/admin/admin-icons";
 import {
   ADMIN_ENTRIES_BY_KEY,
   ADMIN_SECTIONS_BY_KEY,
@@ -59,19 +58,19 @@ export function AdminBreadcrumb() {
   const leaf = model && tail && !entry?.singleton ? (tail === "new" ? "New" : "Edit") : null;
 
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
+    <nav aria-label="Breadcrumb" className="admin-crumbs">
       <Crumb href={model ? "/admin" : undefined}>Admin</Crumb>
 
       {entry && (
         <>
           <Separator />
           {/* Not a link: an area has no page of its own. */}
-          <span className="hidden shrink-0 text-zinc-600 sm:inline">{entry.group}</span>
-          <Separator className="hidden sm:inline-flex" />
+          <span className="admin-crumb admin-crumb-area">{entry.group}</span>
+          <Separator />
           {section && (
             <>
-              <span className="hidden shrink-0 text-zinc-600 sm:inline">{section.label}</span>
-              <Separator className="hidden sm:inline-flex" />
+              <span className="admin-crumb admin-crumb-area">{section.label}</span>
+              <Separator />
             </>
           )}
           <Crumb href={leaf ? model?.href : undefined}>{model?.label}</Crumb>
@@ -88,14 +87,11 @@ export function AdminBreadcrumb() {
   );
 }
 
-function Separator({ className }: { className?: string }) {
+function Separator() {
   return (
-    <ChevronIcon
-      aria-hidden="true"
-      height={12}
-      width={12}
-      className={`shrink-0 text-zinc-700 ${className ?? ""}`}
-    />
+    <span aria-hidden="true" className="admin-crumb-sep">
+      /
+    </span>
   );
 }
 
@@ -103,17 +99,14 @@ function Separator({ className }: { className?: string }) {
 function Crumb({ href, children }: { href?: Route; children: React.ReactNode }) {
   if (!href) {
     return (
-      <span aria-current="page" className="truncate text-zinc-300">
+      <span aria-current="page" className="admin-crumb-cur">
         {children}
       </span>
     );
   }
 
   return (
-    <Link
-      href={href}
-      className="shrink-0 text-zinc-500 transition-colors hover:text-indigo-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
-    >
+    <Link href={href} className="admin-crumb">
       {children}
     </Link>
   );

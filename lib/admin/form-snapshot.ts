@@ -19,3 +19,29 @@ export function formSnapshot(data: FormData): string {
   }
   return JSON.stringify(entries);
 }
+
+/**
+ * How many fields differ between two snapshots, by name.
+ *
+ * What the save bar's "n unsaved changes" counts. A field is one name however
+ * many entries it posts (a multi-select is several), so ticking three boxes in
+ * one list reads as one change rather than three.
+ */
+export function countChanged(before: string, after: string): number {
+  const group = (snapshot: string) => {
+    const byName = new Map<string, string[]>();
+    for (const [name, value] of JSON.parse(snapshot) as [string, string][]) {
+      const values = byName.get(name) ?? [];
+      values.push(value);
+      byName.set(name, values);
+    }
+    return byName;
+  };
+  const was = group(before);
+  const now = group(after);
+  let changed = 0;
+  for (const name of new Set([...was.keys(), ...now.keys()])) {
+    if (JSON.stringify(was.get(name) ?? []) !== JSON.stringify(now.get(name) ?? [])) changed++;
+  }
+  return changed;
+}

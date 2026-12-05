@@ -206,6 +206,15 @@ export const educationAchievement = app.table("education_achievement", {
   position: integer().notNull().default(0),
 });
 
+export const emailSend = app.table("email_send", {
+  id: uuid().primaryKey().defaultRandom(),
+  family: text().notNull(),
+  recipientHash: text("recipient_hash").notNull(),
+  ipHash: text("ip_hash"),
+  accountId: uuid("account_id").references((): AnyPgColumn => account.id),
+  sentAt: timestamp("sent_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+});
+
 export const employmentType = app.table("employment_type", {
   id: uuid().primaryKey().defaultRandom(),
   slug: text().notNull(),

@@ -14,7 +14,7 @@ import { ADMIN_ACTIONS, withImpliedView, type AdminAction, type Grant } from "@/
 import { ACCESS_PRESETS, grantsForPreset, type AccessPreset } from "@/lib/auth/presets";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils/cn";
-import { ERROR_NOTE, PRIMARY_BUTTON, QUIET_BUTTON, SAVE_BAR, SECTION_TITLE } from "@/components/admin/control-classes";
+import { ERROR_NOTE, SECTION_TITLE } from "@/components/admin/control-classes";
 
 /**
  * One account's role and its grants, as a grid.
@@ -130,7 +130,13 @@ export function AccessMatrix({
    */
   // Re-baselined when either moves: the version also covers stored rows the
   // matrix does not draw (a screen since removed from the registry).
-  useUnsavedGuard(formRef, `${version}\n${signature}`, { disabled: saving });
+  const { readUnsaved } = useUnsavedGuard(formRef, `${version}\n${signature}`, { disabled: saving });
+  // Asked rather than listened for: the record form counts the same way.
+  const [unsaved, setUnsaved] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setUnsaved(readUnsaved()), 400);
+    return () => window.clearInterval(timer);
+  }, [readUnsaved]);
   useSaveShortcut(formRef, { disabled: saving });
 
   const announced = useRef<AccessResult | null>(null);
@@ -266,7 +272,7 @@ export function AccessMatrix({
   const granted = rows.filter((row) => (grants[row.key] ?? row.grant).view).length;
 
   return (
-    <form ref={formRef} action={action} onSubmit={onSubmit} className="space-y-6">
+    <form ref={formRef} action={action} onSubmit={onSubmit} className="admin-access space-y-6">
       {/* Outside both fieldsets: a disabled fieldset does not post its inputs,
           and this has to arrive whether or not the grants are live. */}
       <input type="hidden" name={VERSION_FIELD} value={version} />
@@ -325,7 +331,7 @@ export function AccessMatrix({
                 type="button"
                 title={preset.blurb}
                 onClick={() => applyPreset(preset)}
-                className="cursor-pointer rounded-full border border-zinc-800 px-3 py-1 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
+                className="admin-chip"
               >
                 {preset.label}
               </button>
@@ -347,7 +353,7 @@ export function AccessMatrix({
               <button
                 type="button"
                 onClick={() => toggleGroup(rowsInGroup, !allOn(rowsInGroup))}
-                className="ml-auto cursor-pointer rounded-full border border-zinc-800 px-3 py-1 text-[11px] font-medium text-zinc-300 transition-colors hover:border-zinc-100 hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
+                className="admin-btn admin-btn-sm admin-push"
               >
                 {allOn(rowsInGroup) ? "Clear all" : "Grant all"}
               </button>
@@ -355,19 +361,15 @@ export function AccessMatrix({
 
             {/* Its own scroller. Four columns and a name do not fit a phone,
                 and the page body must never scroll sideways. */}
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-md border-collapse text-sm">
+            <div className="admin-tbl-box">
+              <table className="admin-tbl admin-mx">
                 <thead>
-                  <tr className="border-b border-zinc-900 text-left">
-                    <th scope="col" className="px-3 py-2 font-medium text-zinc-500">
+                  <tr>
+                    <th scope="col">
                       Screen
                     </th>
                     {ADMIN_ACTIONS.map((act) => (
-                      <th
-                        key={act}
-                        scope="col"
-                        className="w-20 px-3 py-2 text-center font-medium text-zinc-500"
-                      >
+                      <th key={act} scope="col">
                         {ACTION_LABEL[act]}
                       </th>
                     ))}
@@ -376,15 +378,12 @@ export function AccessMatrix({
                 <tbody>
                   {rowsInGroup.map((row) => {
                     return (
-                      <tr key={row.key} className="border-b border-zinc-800/60 last:border-b-0">
-                        <th
-                          scope="row"
-                          className="px-3 py-2 text-left font-normal whitespace-nowrap text-zinc-300"
-                        >
+                      <tr key={row.key}>
+                        <th scope="row" className="admin-mx-row">
                           {row.label}
                         </th>
                         {ADMIN_ACTIONS.map((act) => (
-                          <td key={act} className="px-3 py-2 text-center">
+                          <td key={act}>
                             {offered(row, act) ? (
                               /*
                                 The label wraps the box and nothing else, so its
@@ -442,25 +441,30 @@ export function AccessMatrix({
 
       {/* The record form's bar, to the pixel: this is a save button on an admin
           form, and it should be in the same place with the same weight. */}
-      <div className={SAVE_BAR}>
-        <button
-          type="submit"
-          disabled={saving}
-          className={PRIMARY_BUTTON}
-        >
-          {saving ? "Saving…" : "Save"}
-        </button>
+      <div className="admin-savebar">
+        <span className="admin-savebar-st" role="status">
+          {unsaved > 0 ? (
+            <>
+              <span className="admin-dot" aria-hidden="true" />
+              {unsaved} unsaved {unsaved === 1 ? "change" : "changes"}
+            </>
+          ) : superuser ? (
+            `${username} has full access`
+          ) : (
+            `${granted} of ${rows.length} screens`
+          )}
+          <span className="admin-kbd" aria-hidden="true">
+            Ctrl S
+          </span>
+        </span>
 
-        <Link
-          href={listHref}
-          className={QUIET_BUTTON}
-        >
+        <Link href={listHref} className="admin-btn admin-btn-ghost">
           Cancel
         </Link>
 
-        <span className="ml-auto text-xs text-zinc-600 tabular-nums">
-          {superuser ? `${username} has full access` : `${granted} of ${rows.length} screens`}
-        </span>
+        <button type="submit" disabled={saving} className="admin-btn admin-btn-solid">
+          {saving ? "Saving…" : "Save"}
+        </button>
       </div>
     </form>
   );

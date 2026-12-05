@@ -263,7 +263,7 @@ export const userForm: AdminFormModel = {
           column: account.isStaff,
           label: "Editor",
           kind: "checkbox",
-          help: "Opens this admin. An account given it for the first time starts on the default screens; Access is where they are narrowed. Read from the database on every request, so clearing it takes effect at once.",
+          help: "Opens this admin. An account given it for the first time starts on the default screens, limited to what you can do yourself; Access is where they are narrowed or widened. Read from the database on every request, so clearing it takes effect at once.",
         },
         {
           name: "isActive",
@@ -371,6 +371,12 @@ export const userForm: AdminFormModel = {
    * point rather than a decision: the Access screen is where it is narrowed,
    * and `seedDefaultGrants` refuses to touch an account that has any grant row
    * at all, so a narrowing made there is never undone by a later save here.
+   *
+   * The seed is bounded by whoever is saving: the capability arrives already
+   * bound to the signed-in actor and hands on only the part of the preset that
+   * actor holds. Without that, change on this screen was a way to give any
+   * account -- your own second one included -- write and delete on every
+   * content screen.
    */
   afterSave: async (values, { id, seedDefaultGrants }) => {
     if (values.isStaff) await seedDefaultGrants(id);

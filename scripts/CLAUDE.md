@@ -57,7 +57,7 @@ npx tsx --conditions=react-server scripts/check-image-service.mjs # the resize s
 npx tsx scripts/check-admin-usage.mjs                   # every FK into a lookup table is counted
 npx tsx scripts/check-admin.mjs
 npx tsx --conditions=react-server scripts/check-admin-access.mjs   # roles, grants, and no leaked rows
-npx tsx scripts/check-admin-nav.mjs                     # one group open, and a rail that remembers
+npx tsx scripts/check-admin-nav.mjs                     # fixed rail groups, three widths, a rail that remembers
 npx tsx --conditions=react-server scripts/check-admin-console.mjs
 npx tsx --conditions=react-server scripts/check-admin-forms.mjs
 npx tsx --conditions=react-server scripts/check-admin-noop-save.mjs   # an untouched save writes nothing
@@ -66,7 +66,19 @@ npx tsx --conditions=react-server scripts/check-admin-inlines.mjs
 npx tsx --conditions=react-server scripts/check-admin-richtext.mjs
 npx tsx --conditions=react-server scripts/check-admin-labels.mjs
 npx tsx --conditions=react-server scripts/check-admin-controls.mjs
+node scripts/check-admin-bulk.mjs                       # bulk set status / feature / delete through the real action, a narrowed account refused (zz- rows, purged by id)
 ```
+
+`scripts/check-admin-bulk.mjs` drives the changelist's bulk bar against `zz-`
+projects it inserts unpublished. Hydrated, as the owner, it sets a status,
+features and deletes, and asserts one `admin_change` row per changed record.
+Unhydrated (chunks blocked), it ticks boxes on the owner's form and swaps the
+session to a `zz-` account granted view and change but not delete, then one
+granted view alone, and posts: both are refused, and the owner's identical
+post succeeding is what proves the refusals reached the action. Its `finally`
+deletes the rows and accounts, proves them gone, and calls
+`purgeChangeHistory` with every record id the run used. Plain `node`: it reads
+the database through `pg` and imports nothing `server-only`.
 
 A harness that imports a `server-only` module needs `--conditions=react-server`.
 The browser-driven ones need `npm run dev` running, and once per machine

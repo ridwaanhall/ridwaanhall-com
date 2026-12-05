@@ -1,0 +1,971 @@
+/* ===========================================================================
+   The admin's frame: rail, top bar, phone tab bar and the overview's ruled
+   vocabulary.
+
+   Imported last from app/globals.css and therefore unlayered, so every rule
+   here beats a utility on the same property. The rule that follows from it:
+   an element carrying one of these classes sets none of these properties
+   through a utility. Every selector is anchored to an `admin-` class -- the
+   sheet is global, and a bare element would restyle the public site.
+
+   Colour is the site's eight greys (`--fh-*`), which already follow the theme,
+   so there is no theme block here. Three breakpoints, as the design draws
+   them: phone under 768 (bottom tabs, no rail), tablet 768-1023 (a 60px icon
+   rail) and desktop from 1024 (the 248px rail, which a reader may collapse to
+   the same 60px).
+   =========================================================================== */
+
+.admin-shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--fh-bg);
+  color: var(--fh-ink);
+  font-family: var(--fh-sans);
+  --admin-gut: 16px;
+}
+@media (min-width: 768px) {
+  .admin-shell { --admin-gut: 28px; }
+}
+@media (min-width: 1024px) {
+  .admin-shell { --admin-gut: 40px; }
+}
+
+.admin-i {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --- rail ---------------------------------------------------------------- */
+
+.admin-rail {
+  width: 248px;
+  flex: none;
+  align-self: flex-start;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  /* The rail itself never scrolls: only the list does (below), so the footer
+     is a flex sibling pinned under it instead of something the list can run
+     beneath. */
+  overflow: hidden;
+  border-right: 1px solid var(--fh-line);
+  transition: width 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.admin-rail-head {
+  height: 56px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 14px 0 18px;
+  border-bottom: 1px solid var(--fh-line);
+}
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--fh-ink);
+  font: 500 15px var(--fh-display);
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+.admin-av {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--fh-line-2);
+  border-radius: 50%;
+  background: var(--fh-raise);
+  color: var(--fh-ink-2);
+  font: 600 10px var(--fh-mono);
+  text-transform: uppercase;
+}
+.admin-jump {
+  width: calc(100% - 24px);
+  height: 34px;
+  margin: 12px 12px 6px;
+  padding: 0 8px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  border: 1px solid var(--fh-line-2);
+  border-radius: 8px;
+  background: none;
+  color: var(--fh-mute);
+  font-size: 13px;
+  cursor: pointer;
+}
+.admin-jump:hover { border-color: var(--fh-mute); color: var(--fh-ink); }
+.admin-jump-lbl { flex: 1; text-align: left; }
+.admin-kbd {
+  padding: 0 5px;
+  border: 1px solid var(--fh-line-2);
+  border-radius: 4px;
+  color: var(--fh-mute);
+  font: 11px var(--fh-mono);
+}
+.admin-rail-body {
+  flex: 1 1 auto;
+  min-height: 0; /* lets a flex child shrink below its content, which scrolling needs */
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain; /* a wheel at the end of the list must not scroll the page */
+}
+.admin-rg { padding: 10px 8px 4px; }
+.admin-rg-t {
+  padding: 0 10px 6px;
+  color: var(--fh-mute);
+  font: 11px var(--fh-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.admin-ri {
+  height: 32px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 6px;
+  color: var(--fh-ink-2);
+  font-size: 13.5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.admin-ri:hover { background: var(--fh-surface); color: var(--fh-ink); }
+.admin-ri[aria-current="page"] {
+  background: var(--fh-raise);
+  color: var(--fh-ink);
+  font-weight: 500;
+}
+.admin-ri-t { overflow: hidden; text-overflow: ellipsis; }
+.admin-ri-c {
+  margin-left: auto;
+  color: var(--fh-mute);
+  font: 11px var(--fh-mono);
+}
+.admin-ri-one {
+  margin-left: auto;
+  padding: 0 4px;
+  border: 1px dashed var(--fh-line-2);
+  border-radius: 4px;
+  color: var(--fh-mute);
+  font: 10.5px var(--fh-mono);
+}
+.admin-rail-collapse {
+  flex: none;
+  width: calc(100% - 16px);
+  height: 32px;
+  margin: 0 8px 6px;
+  padding: 0 10px;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fh-mute);
+  font-size: 13px;
+  cursor: pointer;
+}
+.admin-rail-collapse:hover { background: var(--fh-surface); color: var(--fh-ink); }
+.admin-rail-foot {
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  border-top: 1px solid var(--fh-line);
+}
+.admin-rail-who {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.admin-rail-who-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-meta { color: var(--fh-mute); font-size: 12.5px; line-height: 1.45; }
+.admin-ib {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--fh-line-2);
+  border-radius: 8px;
+  background: none;
+  color: var(--fh-ink);
+  cursor: pointer;
+  text-decoration: none;
+}
+.admin-ib:hover { border-color: var(--fh-mute); }
+
+/* The icon rail: on tablet whatever the cookie says, and on desktop once the
+   reader collapses it. A media query and an attribute cannot share a selector,
+   so there are two blocks, and THEY HAVE TO CHANGE TOGETHER. They differ in
+   one thing only, the collapse button: the tablet rail is always narrow and
+   offers no way to widen it, so the button is hidden there, while a collapsed
+   desktop rail keeps it (icon only) as the way back. The collapsed rule set is
+   written once, without a media query, because a collapsed rail is the same
+   shape at every width. */
+.admin-rail[data-mini="true"] {
+  width: 60px;
+
+  .admin-rail-head { padding: 0; justify-content: center; }
+  .admin-brand-t, .admin-rg-t, .admin-ri-t, .admin-ri-c, .admin-ri-one,
+  .admin-jump-lbl, .admin-kbd, .admin-rail-who, .admin-rail-site,
+  .admin-rail-collapse-t { display: none; }
+  .admin-jump { width: 36px; margin: 12px auto 6px; padding: 0; justify-content: center; }
+  .admin-ri { width: 40px; margin: 0 auto; padding: 0; justify-content: center; }
+  .admin-rg { padding: 6px 0; border-top: 1px solid var(--fh-line); }
+  .admin-rg:first-of-type { border-top: 0; }
+  .admin-rail-collapse { width: 40px; margin: 0 auto 6px; padding: 0; justify-content: center; }
+  .admin-rail-foot { padding: 10px 0; justify-content: center; }
+}
+@media (max-width: 1023px) {
+  .admin-rail {
+    width: 60px;
+
+    .admin-rail-head { padding: 0; justify-content: center; }
+    .admin-brand-t, .admin-rg-t, .admin-ri-t, .admin-ri-c, .admin-ri-one,
+    .admin-jump-lbl, .admin-kbd, .admin-rail-who, .admin-rail-site,
+    .admin-rail-collapse { display: none; }
+    .admin-jump { width: 36px; margin: 12px auto 6px; padding: 0; justify-content: center; }
+    .admin-ri { width: 40px; margin: 0 auto; padding: 0; justify-content: center; }
+    .admin-rg { padding: 6px 0; border-top: 1px solid var(--fh-line); }
+    .admin-rg:first-of-type { border-top: 0; }
+    .admin-rail-foot { padding: 10px 0; justify-content: center; }
+  }
+}
+@media (min-width: 1024px) {
+  .admin-rail-collapse { display: flex; }
+}
+@media (max-width: 767px) {
+  .admin-rail { display: none; }
+}
+
+/* --- column, top bar ----------------------------------------------------- */
+
+.admin-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.admin-top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 56px;
+  padding: 0 var(--admin-gut);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--fh-line);
+  background: color-mix(in srgb, var(--fh-bg) 85%, transparent);
+  backdrop-filter: blur(12px);
+}
+.admin-top-home { display: none; }
+@media (max-width: 767px) {
+  .admin-top-home { display: grid; }
+}
+.admin-crumbs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--fh-mute);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.admin-crumb {
+  flex: none;
+  color: var(--fh-mute);
+  text-decoration: none;
+}
+.admin-crumb:hover { color: var(--fh-ink); }
+.admin-crumb-cur {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fh-ink);
+  font-weight: 500;
+}
+.admin-crumb-sep { flex: none; color: var(--fh-line-2); }
+.admin-crumb-area { flex: none; }
+@media (max-width: 767px) {
+  .admin-crumb-area, .admin-crumb-area + .admin-crumb-sep { display: none; }
+}
+.admin-top-tools { display: flex; align-items: center; gap: 8px; flex: none; }
+.admin-top-who { display: none; align-items: center; gap: 8px; color: var(--fh-mute); font-size: 13px; }
+@media (min-width: 1024px) {
+  .admin-top-who { display: inline-flex; }
+}
+@media (max-width: 767px) {
+  .admin-view-t { display: none; }
+}
+.admin-page {
+  width: 100%;
+  max-width: 1240px;
+  padding: 24px 16px 96px;
+}
+@media (min-width: 768px) {
+  .admin-page { padding: 28px var(--admin-gut) 56px; }
+}
+
+/* --- controls the shell and overview draw ------------------------------- */
+
+.admin-btn {
+  height: 34px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--fh-line-2);
+  border-radius: 8px;
+  background: none;
+  color: var(--fh-ink);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.admin-btn:hover { border-color: var(--fh-mute); }
+.admin-btn-solid { background: var(--fh-ink); border-color: var(--fh-ink); color: var(--fh-bg); }
+.admin-btn-sm { height: 28px; padding: 0 10px; font-size: 12.5px; }
+
+.admin-rail :focus-visible,
+.admin-btn:focus-visible,
+.admin-ib:focus-visible,
+.admin-crumb:focus-visible,
+.admin-tabbar-item:focus-visible,
+.admin-more-panel :focus-visible,
+.admin-list-row:focus-visible,
+.admin-areas-link:focus-visible {
+  outline: 2px solid var(--fh-ink);
+  outline-offset: 2px;
+}
+
+/* --- phone tab bar and the sheet "More" opens ---------------------------- */
+
+.admin-tabbar { display: none; }
+@media (max-width: 767px) {
+  .admin-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    height: 60px;
+    padding: 0 6px;
+    display: grid;
+    grid-template-columns: repeat(var(--admin-tabs, 5), minmax(0, 1fr));
+    border-top: 1px solid var(--fh-line);
+    background: color-mix(in srgb, var(--fh-bg) 86%, transparent);
+    backdrop-filter: blur(16px);
+  }
+  .admin-tabbar-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border: 0;
+    background: none;
+    color: var(--fh-mute);
+    font-size: 11px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .admin-tabbar-item .admin-i { width: 20px; height: 20px; stroke-width: 1.6; }
+  .admin-tabbar-item[aria-current="page"] { color: var(--fh-ink); font-weight: 500; }
+  .admin-tabbar-item[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 50%;
+    width: 28px;
+    height: 2px;
+    margin-left: -14px;
+    background: var(--fh-ink);
+  }
+}
+.admin-more-back {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  border: 0;
+  background: var(--fh-scrim);
+}
+.admin-more-panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 8px 8px 24px;
+  border-top: 1px solid var(--fh-line-2);
+  border-radius: 12px 12px 0 0;
+  background: var(--fh-bg);
+}
+.admin-more-head {
+  padding: 8px 10px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+@media (min-width: 768px) {
+  .admin-more-back, .admin-more-panel { display: none; }
+}
+
+/* --- overview: ruled sections, no cards ---------------------------------- */
+
+.admin-head {
+  padding-bottom: 20px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.admin-t1 {
+  margin: 0;
+  color: var(--fh-ink);
+  font: 500 clamp(1.9rem, 1.4rem + 1.6vw, 2.6rem) / 1 var(--fh-display);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.admin-t2 {
+  margin: 0;
+  color: var(--fh-ink);
+  font: 500 20px / 1.15 var(--fh-display);
+  letter-spacing: -0.03em;
+}
+.admin-t3 {
+  display: block;
+  color: var(--fh-ink);
+  font: 500 15px / 1.3 var(--fh-sans);
+  letter-spacing: -0.01em;
+}
+.admin-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.admin-mono { color: var(--fh-mute); font: 12px var(--fh-mono); font-feature-settings: "zero"; }
+.admin-note { margin: 8px 0 0; }
+.admin-kpis {
+  display: grid;
+  grid-template-columns: repeat(var(--admin-k, 4), minmax(0, 1fr));
+  border-top: 1px solid var(--fh-line);
+  border-bottom: 1px solid var(--fh-line);
+}
+.admin-kpi { padding: 14px 16px 14px 0; display: flex; flex-direction: column; gap: 2px; }
+.admin-kpi + .admin-kpi { padding-left: 16px; border-left: 1px solid var(--fh-line); }
+.admin-kpi-n {
+  color: var(--fh-ink);
+  font: 500 24px var(--fh-display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  .admin-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-kpi:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .admin-kpi:nth-child(n + 3) { border-top: 1px solid var(--fh-line); }
+}
+.admin-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 40px;
+}
+.admin-sec { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--fh-line); }
+.admin-two > .admin-sec { min-width: 0; }
+.admin-sec-h {
+  margin-bottom: 10px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.admin-list-row {
+  padding: 11px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  border-bottom: 1px solid var(--fh-line);
+  color: var(--fh-ink-2);
+  text-decoration: none;
+}
+.admin-list-row:hover .admin-t3 {
+  text-decoration: underline;
+  text-decoration-color: var(--fh-line-2);
+  text-underline-offset: 3px;
+}
+.admin-list-main { flex: 1; min-width: 0; }
+.admin-list-main .admin-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--fh-ink); }
+.admin-dot-off { background: none; border: 1px solid var(--fh-mute); }
+.admin-areas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 40px;
+}
+.admin-areas-col { padding: 14px 0 18px; border-top: 1px solid var(--fh-line); }
+.admin-areas-link {
+  padding: 4px 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--fh-ink-2);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+.admin-areas-link:hover { color: var(--fh-ink); }
+.admin-areas-t { padding: 0 0 6px; }
+@media (max-width: 1023px) {
+  .admin-areas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .admin-two, .admin-areas { grid-template-columns: minmax(0, 1fr); }
+}
+.admin-sk { height: 12px; border-radius: 4px; background: var(--fh-raise); }
+
+/* ===========================================================================
+   Screens: head, list, form, vocabularies, access, history
+   =========================================================================== */
+
+.admin-screenhead { padding-bottom: 20px; }
+.admin-lead { max-width: 42rem; margin: 8px 0 0; }
+.admin-screenhead-meta {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--fh-mute);
+  font-size: 13px;
+}
+.admin-mute { color: var(--fh-mute); }
+.admin-push { margin-left: auto; }
+.admin-num { font-variant-numeric: tabular-nums; }
+.admin-btn-ghost { border-color: transparent; color: var(--fh-ink-2); }
+.admin-btn-danger { border-style: dashed; }
+.admin-btn-off { opacity: 0.45; cursor: default; pointer-events: none; }
+.admin-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* status is a shape */
+.admin-tag {
+  height: 22px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--fh-line-2);
+  border-radius: 4px;
+  color: var(--fh-ink-2);
+  font: 11.5px var(--fh-mono);
+  white-space: nowrap;
+}
+.admin-tag-done { background: var(--fh-ink); border-color: var(--fh-ink); color: var(--fh-bg); }
+.admin-tag-plan { border-style: dashed; }
+.admin-tag-stop { color: var(--fh-mute); text-decoration: line-through; }
+.admin-code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--fh-surface);
+  color: var(--fh-ink-2);
+  font: 12px var(--fh-mono);
+  word-break: break-all;
+}
+
+/* --- list ---------------------------------------------------------------- */
+
+.admin-tbar { margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.admin-tbar-count { margin-left: auto; }
+.admin-searchbox {
+  height: 34px;
+  min-width: 0;
+  flex: 1 1 220px;
+  max-width: 420px;
+  padding: 0 11px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--fh-line-2);
+  border-radius: 8px;
+  background: var(--fh-bg);
+  color: var(--fh-mute);
+  font-size: 13px;
+}
+.admin-searchbox:focus-within { border-color: var(--fh-ink); }
+.admin-search {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fh-ink);
+  font: inherit;
+}
+.admin-chips {
+  margin-bottom: 14px;
+  padding-bottom: 2px;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.admin-chip {
+  height: 28px;
+  padding: 0 10px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--fh-line-2);
+  border-radius: 999px;
+  background: none;
+  color: var(--fh-ink-2);
+  font-size: 12.5px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.admin-chip:hover { border-color: var(--fh-mute); }
+.admin-chip[aria-current="true"] { background: var(--fh-ink); border-color: var(--fh-ink); color: var(--fh-bg); }
+.admin-chip-n { font: 11px var(--fh-mono); opacity: 0.7; }
+
+.admin-tbl-box { overflow-x: auto; overflow-y: hidden; contain: layout; border-top: 1px solid var(--fh-line); }
+.admin-tbl { width: 100%; min-width: 45rem; border-collapse: collapse; font-size: 13.5px; text-align: left; }
+.admin-tbl th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--fh-line);
+  background: var(--fh-bg);
+  color: var(--fh-mute);
+  font: 500 12px var(--fh-sans);
+  white-space: nowrap;
+}
+.admin-tbl td { padding: 10px 12px; border-bottom: 1px solid var(--fh-line); vertical-align: middle; }
+.admin-tbl tbody tr:hover td { background: var(--fh-surface); }
+.admin-tbl th:first-child, .admin-tbl td:first-child { padding-left: 0; }
+.admin-num { text-align: right; }
+.admin-nowrap { white-space: nowrap; }
+.admin-wrap { overflow-wrap: anywhere; }
+.admin-prose { max-width: 22rem; }
+.admin-empty { padding: 48px 12px; text-align: center; }
+.admin-empty .admin-btn { margin-top: 12px; }
+.admin-sortlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+.admin-sortlink:hover, .admin-sortlink[data-active="true"] { color: var(--fh-ink); }
+.admin-rowlink { color: var(--fh-ink); font-weight: 500; text-decoration: none; }
+.admin-rowlink:hover, .admin-celllink:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--fh-line-2); }
+.admin-celllink { color: var(--fh-ink-2); text-decoration: none; }
+.admin-cards { display: none; border-top: 1px solid var(--fh-line); }
+.admin-card {
+  padding: 11px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border-bottom: 1px solid var(--fh-line);
+  color: var(--fh-mute);
+  text-decoration: none;
+}
+.admin-card .admin-i { margin-top: 3px; }
+.admin-card .admin-list-main { display: flex; flex-direction: column; gap: 6px; }
+.admin-pager {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.admin-pager .admin-inline { gap: 10px; }
+@media (max-width: 767px) {
+  .admin-tbl-box { display: none; }
+  .admin-cards { display: block; }
+}
+/* The header sticks under the top bar only where the table fits without a
+   sideways scroll, because a scrolling box would be its nearest scroll
+   container and the header would stick to a box that never moves. */
+@media (min-width: 1280px) {
+  .admin-tbl-box { overflow: visible; contain: none; }
+  .admin-tbl { min-width: 0; }
+  .admin-tbl thead th { position: sticky; top: 56px; z-index: 2; }
+}
+
+/* --- record form --------------------------------------------------------- */
+
+.admin-form { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 40px; align-items: start; }
+.admin-form-single { grid-template-columns: minmax(0, 1fr); }
+.admin-form-body { min-width: 0; }
+.admin-toc { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.admin-toc-link {
+  padding: 5px 0 5px 12px;
+  border-left: 1px solid var(--fh-line);
+  color: var(--fh-mute);
+  text-decoration: none;
+}
+.admin-toc-link:hover { color: var(--fh-ink); }
+.admin-toc-link[aria-current="true"] { border-left-color: var(--fh-ink); color: var(--fh-ink); }
+.admin-toc-e { float: right; font: 11px var(--fh-mono); color: var(--fh-ink); }
+.admin-toc-link:focus-visible { outline: 2px solid var(--fh-ink); outline-offset: 2px; }
+.admin-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 28px calc(-1 * var(--admin-gut)) 0;
+  padding: 12px var(--admin-gut);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 1px solid var(--fh-line);
+  background: color-mix(in srgb, var(--fh-bg) 90%, transparent);
+  backdrop-filter: blur(12px);
+}
+.admin-savebar-st {
+  min-width: 140px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fh-mute);
+  font-size: 12.5px;
+}
+@media (max-width: 1023px) {
+  .admin-form { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .admin-toc {
+    position: static;
+    margin: 0 calc(-1 * var(--admin-gut));
+    padding: 0 var(--admin-gut);
+    flex-direction: row;
+    gap: 0;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--fh-line);
+  }
+  .admin-toc-link { padding: 8px 12px; border-left: 0; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .admin-toc-link[aria-current="true"] { border-bottom-color: var(--fh-ink); }
+  .admin-toc-e { display: none; }
+}
+/* Above the phone tab bar, which would otherwise sit over the buttons. */
+@media (max-width: 767px) {
+  .admin-savebar { bottom: 60px; }
+}
+
+/* --- vocabularies: the list of lists beside the active one --------------- */
+
+.admin-split { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 36px; align-items: start; }
+.admin-voc { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 14px; }
+.admin-voc-g {
+  margin-bottom: 4px;
+  color: var(--fh-mute);
+  font: 11px var(--fh-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.admin-voc-link {
+  padding: 5px 10px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 6px;
+  color: var(--fh-ink-2);
+  font-size: 13px;
+  text-decoration: none;
+}
+.admin-voc-link:hover { background: var(--fh-surface); color: var(--fh-ink); }
+.admin-voc-link[aria-current="page"] { background: var(--fh-raise); color: var(--fh-ink); font-weight: 500; }
+.admin-voc-n { color: var(--fh-mute); font: 11px var(--fh-mono); }
+@media (max-width: 1023px) {
+  .admin-split { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .admin-voc { position: static; }
+}
+
+/* --- access matrix and history diff -------------------------------------- */
+
+.admin-mx th, .admin-mx td { text-align: center; }
+.admin-mx th:first-child, .admin-mx td:first-child { width: auto; text-align: left; }
+.admin-mx .admin-mx-row { color: var(--fh-ink); font-weight: 400; white-space: nowrap; }
+.admin-mx { min-width: 28rem; }
+.admin-diff td, .admin-diff th { vertical-align: top; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.admin-diff { min-width: 0; }
+.admin-diff-field { color: var(--fh-mute); font-weight: 500; }
+.admin-old { color: var(--fh-mute); text-decoration: line-through; text-decoration-color: var(--fh-line-2); }
+.admin-diff tbody tr:hover td { background: none; }
+
+/* Here rather than in admin-motion.css: that sheet is imported earlier, so its
+   reduced-motion rule would lose to this sheet's transition on the rail. */
+@media (prefers-reduced-motion: reduce) {
+  .admin-rail { transition: none; }
+}
+
+/* ===========================================================================
+   Overlays and selection: the jump palette, the delete dialog, the bulk bar,
+   and a list with nothing in it
+   =========================================================================== */
+
+/* Under the site's confirm dialog (z 50), which a form's unsaved-changes
+   question raises over the palette when one of its rows is followed. */
+.admin-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.admin-overlay-top { align-items: flex-start; padding-top: max(16px, 14vh); }
+.admin-scrim { position: absolute; inset: 0; background: var(--fh-scrim); }
+
+.admin-dlg {
+  position: relative;
+  width: min(440px, 100%);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--fh-line-2);
+  border-radius: 10px;
+  background: var(--fh-bg);
+  color: var(--fh-ink);
+}
+.admin-dlg-detail {
+  margin: 0;
+  max-height: 6rem;
+  overflow-y: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--fh-line);
+  border-radius: 6px;
+  background: var(--fh-surface);
+  color: var(--fh-ink-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.admin-dlg-actions { margin-top: 8px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+.admin-pal {
+  position: relative;
+  width: min(620px, 100%);
+  max-height: min(560px, 76vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--fh-line-2);
+  border-radius: 12px;
+  background: var(--fh-surface);
+  color: var(--fh-ink);
+}
+.admin-pal-in {
+  height: 52px;
+  flex: none;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--fh-line);
+}
+.admin-pal-q {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fh-ink);
+  font: 15px var(--fh-sans);
+}
+.admin-pal-q::placeholder { color: var(--fh-mute); }
+.admin-pal-list { min-height: 0; flex: 1; overflow-y: auto; padding-bottom: 8px; }
+.admin-pal-g {
+  padding: 10px 14px 4px;
+  color: var(--fh-mute);
+  font: 11px var(--fh-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.admin-pal-i {
+  height: 38px;
+  margin: 0 6px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 6px;
+  color: var(--fh-ink-2);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+.admin-pal-i[aria-selected="true"] { background: var(--fh-raise); color: var(--fh-ink); }
+.admin-pal-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-pal-r { margin-left: auto; flex: none; color: var(--fh-mute); font: 11px var(--fh-mono); }
+.admin-pal-note { margin: 0; padding: 6px 16px 0; }
+.admin-pal-note:empty { display: none; }
+
+/* The bar is shown while a row is ticked -- by the stylesheet, so a form that
+   has not hydrated posts the same way and nothing shifts on load. */
+.admin-bulk {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--fh-line-2);
+  border-radius: 8px;
+  background: var(--fh-surface);
+  font-size: 13px;
+}
+.admin-bulk-form:not(:has(.admin-tbl-check .admin-check:checked)) .admin-bulk { display: none; }
+.admin-bulk-n { color: var(--fh-ink); font-weight: 500; }
+.admin-bulk-set { display: inline-flex; align-items: center; gap: 6px; }
+.admin-bulk-confirm {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fh-ink-2);
+  font-size: 12.5px;
+}
+/* The table is not drawn on a phone, so neither are its boxes or their bar. */
+@media (max-width: 767px) {
+  .admin-bulk { display: none; }
+}
+.admin-tbl .admin-tbl-check { width: 28px; padding-right: 4px; }
+.admin-tbl tbody tr:has(.admin-check:checked) td { background: var(--fh-surface); }
+
+.admin-nothing {
+  padding: 48px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--fh-line);
+  text-align: center;
+}
+.admin-nothing-i { width: 28px; height: 28px; color: var(--fh-mute); }
+.admin-nothing-hint { max-width: 280px; margin: 0; }
+.admin-nothing-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+.admin-pal-i:focus-visible,
+.admin-dlg :focus-visible,
+.admin-bulk :focus-visible,
+.admin-nothing :focus-visible {
+  outline: 2px solid var(--fh-ink);
+  outline-offset: 2px;
+}

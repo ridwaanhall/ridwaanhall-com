@@ -30,26 +30,40 @@ export function ChangelistSkeleton({ heading = true }: { heading?: boolean }) {
       <div className="space-y-8" aria-hidden="true">
         {heading && <ScreenHeadSkeleton />}
 
-        <div className="space-y-4">
-          {/* Search box, filter selects, the count chip and the add button,
-              straight on the page as the real ones are. */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
-            <SkeletonBar className="h-8 w-56 rounded-full sm:w-72" />
-            <SkeletonBar className="h-8 w-20 rounded-full" />
-            <SkeletonBar className="h-8 w-32 rounded-full" />
-            <SkeletonBar className="ml-auto h-7 w-24 rounded-full" />
-            <SkeletonBar className="h-8 w-20 rounded-full" />
+        <div>
+          {/* The toolbar's own shape: a 34px search box, a filter or two, the
+              count and Add pushed to the right. */}
+          <div className="admin-tbar">
+            <SkeletonBar className="h-[34px] w-56 rounded-lg sm:w-72" />
+            <SkeletonBar className="h-[34px] w-20 rounded-lg" />
+            <SkeletonBar className="h-[34px] w-32 rounded-lg" />
+            <SkeletonBar className="ml-auto h-[34px] w-20 rounded-lg" />
           </div>
 
-          <div className="border-t border-zinc-800">
-            <div className="border-b border-zinc-800 px-3 py-2.5">
+          {/* A table from tablet up, ruled rows of the same height. On a phone
+              the real list is cards, which are taller than a table row. */}
+          <div className="hidden border-t border-zinc-800 md:block">
+            <div className="flex h-[40px] items-center border-b border-zinc-800">
               <SkeletonBar className="h-3.5 w-full max-w-2xl" />
             </div>
             {Array.from({ length: 10 }, (_, row) => (
-              <div key={row} className="border-b border-zinc-800/70 px-3 py-3 last:border-b-0">
+              <div key={row} className="flex h-[42px] items-center border-b border-zinc-800">
                 <SkeletonBar className="h-3.5 w-full" />
               </div>
             ))}
+          </div>
+          <div className="border-t border-zinc-800 md:hidden">
+            {Array.from({ length: 6 }, (_, row) => (
+              <div key={row} className="flex h-[76px] flex-col justify-center gap-2 border-b border-zinc-800">
+                <SkeletonBar className="h-4 w-48 max-w-full" />
+                <SkeletonBar className="h-4 w-32" />
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4 flex h-7 items-center justify-between">
+            <SkeletonBar className="h-4 w-28" />
+            <SkeletonBar className="h-7 w-40 rounded-lg" />
           </div>
         </div>
       </div>

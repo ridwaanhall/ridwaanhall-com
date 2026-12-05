@@ -18,7 +18,7 @@ export function AdminMain({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   return (
-    <main key={pathname} className="admin-rise px-4 py-6 lg:px-6">
+    <main key={pathname} className="admin-rise admin-page">
       {children}
     </main>
   );

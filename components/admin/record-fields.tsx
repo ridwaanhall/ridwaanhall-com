@@ -4,6 +4,7 @@ import { Field } from "@/components/admin/field";
 import { InlineEditor, type ClientInline, type InlineRow } from "@/components/admin/inline-editor";
 import type { ClientFieldset, FormValues } from "@/lib/admin/form";
 import { SECTION_TITLE } from "@/components/admin/control-classes";
+import { fieldsetId, inlineId } from "@/components/admin/record-sections";
 
 /**
  * Everything inside the change form that renders stored data.
@@ -74,7 +75,12 @@ export function RecordFields({
   const { shape, main, aside } = splitFieldsets(fieldsets);
 
   const renderFieldset = (fieldset: ClientFieldset, index: number) => (
-    <fieldset key={fieldset.title ?? index} disabled={locked} className="min-w-0">
+    <fieldset
+      key={fieldset.title ?? index}
+      id={fieldsetId(fieldset, index)}
+      disabled={locked}
+      className="min-w-0 scroll-mt-20"
+    >
       {/*
         A real `<legend>`, first child of its `<fieldset>`, which is what names
         the group for a screen reader -- set in the display face, as a section
@@ -109,7 +115,7 @@ export function RecordFields({
           <div className="grid items-start gap-12 xl:grid-cols-3 xl:gap-10">
             <div className="min-w-0 space-y-12 xl:col-span-2">{main.map(renderFieldset)}</div>
             {aside.length > 0 && (
-              <div className="min-w-0 space-y-12 xl:sticky xl:top-6">{aside.map(renderFieldset)}</div>
+              <div className="min-w-0 space-y-12 xl:sticky xl:top-20">{aside.map(renderFieldset)}</div>
             )}
           </div>
         ) : shape === "split" ? (
@@ -128,7 +134,12 @@ export function RecordFields({
             and would otherwise stay live on a record somebody may only read, and
             its rows would post. */}
         {inlines.map((inline) => (
-          <fieldset key={inline.name} disabled={locked} className="min-w-0">
+          <fieldset
+            key={inline.name}
+            id={inlineId(inline.name)}
+            disabled={locked}
+            className="min-w-0 scroll-mt-20"
+          >
             <InlineEditor
               inline={inline}
               imageUrls={imageUrls}

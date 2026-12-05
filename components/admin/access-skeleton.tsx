@@ -48,9 +48,9 @@ export function AccessSkeleton() {
             <div className="space-y-2.5 border-y border-zinc-800 py-4">
               <div className="flex items-center gap-2">
                 <SkeletonBar className="h-3.5 w-16" />
-                <SkeletonBar className="h-6 w-16 rounded-full" />
-                <SkeletonBar className="h-6 w-20 rounded-full" />
-                <SkeletonBar className="h-6 w-20 rounded-full" />
+                <SkeletonBar className="h-7 w-16 rounded-full" />
+                <SkeletonBar className="h-7 w-20 rounded-full" />
+                <SkeletonBar className="h-7 w-20 rounded-full" />
               </div>
               <SkeletonBar className="h-3.5 w-80 max-w-full" />
             </div>
@@ -59,7 +59,7 @@ export function AccessSkeleton() {
               <div key={group} className="pt-4">
                 <div className="flex items-center gap-2 border-b border-zinc-800 pb-2.5">
                   <SkeletonBar className="h-5 w-24" />
-                  <SkeletonBar className="ml-auto h-6 w-16 rounded-full" />
+                  <SkeletonBar className="ml-auto h-7 w-16 rounded-lg" />
                 </div>
                 <div className="border-b border-zinc-800/60 px-3 py-2">
                   <SkeletonBar className="h-3 w-full max-w-md" />
@@ -75,9 +75,9 @@ export function AccessSkeleton() {
         </div>
 
         {/* The save bar. */}
-        <div className="flex items-center gap-3">
-          <SkeletonBar className="h-9 w-20 rounded-full" />
-          <SkeletonBar className="h-8 w-16 rounded-full" />
+        <div className="flex h-[57px] items-center gap-2 border-t border-zinc-800">
+          <SkeletonBar className="h-[34px] w-20 rounded-lg" />
+          <SkeletonBar className="h-[34px] w-16 rounded-lg" />
         </div>
       </div>
     </div>

@@ -5,8 +5,10 @@ import { AdminForbidden, AdminSignIn } from "@/components/admin/admin-gate";
 import { AdminMain } from "@/components/admin/admin-main";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { AdminTopbar } from "@/components/admin/admin-topbar";
+import { formModelFor } from "@/lib/admin/models";
+import { modelCounts } from "@/lib/admin/overview";
 import { RAIL_COOKIE, RAIL_MINI } from "@/lib/admin/rail";
-import { permittedKeys } from "@/lib/auth/permissions";
+import { permits, permittedKeys } from "@/lib/auth/permissions";
 import { staffGate } from "@/lib/auth/staff";
 
 /**
@@ -86,6 +88,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
    * `staffGate()` above has already read the row and the grants.
    */
   const permitted = permittedKeys(gate.user);
+  // The jump palette's "New" actions: asked of `permits`, which reads the
+  // descriptor's `canCreate` (a truthy `"superuser"` included) with the grant.
+  const addable = permitted.filter((key) => permits(gate.user, key, "add", formModelFor(key)));
+
+  /*
+   * The two counts the rail shows. `modelCounts` asks `can(view)` per key, so a
+   * screen the account cannot open has no number either, and a failure here
+   * costs a rail without counts rather than a rail that does not render.
+   */
+  const counts = await modelCounts(gate.user, ["blog-post", "project"]).catch(() => ({}));
 
   return (
     <AdminShell
@@ -93,6 +105,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       isSuperuser={gate.user.isSuperuser}
       initialMini={mini}
       permitted={permitted}
+      addable={addable}
+      counts={counts}
       topbar={<AdminTopbar user={gate.user} />}
     >
       <AdminMain>{children}</AdminMain>

@@ -3,20 +3,22 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useMemo, useRef, useTransition } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import type { ClientInline, InlineRow } from "@/components/admin/inline-editor";
 import { RecordFields } from "@/components/admin/record-fields";
+import { recordSections } from "@/components/admin/record-sections";
+import { RecordToc } from "@/components/admin/record-toc";
 import { useActionSubmit } from "@/components/admin/use-action-submit";
 import { useSaveShortcut } from "@/components/admin/use-save-shortcut";
 import { useUnsavedGuard } from "@/components/admin/use-unsaved-guard";
-import { useConfirm } from "@/components/providers/confirm-dialog";
+import { useDeleteConfirm } from "@/components/admin/delete-dialog";
 import { deleteRecord, saveRecord, type SaveResult } from "@/lib/actions/admin";
 import type { ClientFieldset, FormValues } from "@/lib/admin/form";
 import { recordVersion, VERSION_FIELD } from "@/lib/admin/record-version";
 import { notify } from "@/lib/notify";
 import { startPageLoading } from "@/lib/utils/page-loading";
-import { ERROR_NOTE, PRIMARY_BUTTON, QUIET_BUTTON, SAVE_BAR } from "@/components/admin/control-classes";
+import { ERROR_NOTE } from "@/components/admin/control-classes";
 
 /**
  * The change form.
@@ -55,6 +57,7 @@ export function RecordForm({
   typeLabel,
   canSave,
   canDelete,
+  canAddAnother = false,
   deleteWarning,
   listHref,
 }: {
@@ -94,6 +97,12 @@ export function RecordForm({
    */
   canSave: boolean;
   canDelete: boolean;
+  /**
+   * Whether "Save and add another" is offered: the actor may add this model.
+   * An affordance only -- `saveRecord` asks `permits(add)` again before it
+   * honours the intent.
+   */
+  canAddAnother?: boolean;
   deleteWarning?: string;
   listHref: Route;
 }) {
@@ -103,7 +112,7 @@ export function RecordForm({
   );
   const onSubmit = useActionSubmit(action);
   const [deleting, startDelete] = useTransition();
-  const confirm = useConfirm();
+  const confirmDelete = useDeleteConfirm();
   const router = useRouter();
 
   /*
@@ -125,12 +134,12 @@ export function RecordForm({
   const fieldErrors = state && !state.ok ? (state.fieldErrors ?? {}) : {};
 
   async function onDelete() {
-    const confirmed = await confirm({
+    const confirmed = await confirmDelete({
       title: `Delete this ${typeLabel.toLowerCase()}?`,
-      message: deleteWarning ?? "This cannot be undone.",
+      message: deleteWarning ? `${deleteWarning} This cannot be undone.` : "This cannot be undone.",
       detail: label,
-      label: "Delete",
-      variant: "danger",
+      confirmLabel: "Delete",
+      cancelLabel: "Keep it",
     });
     if (!confirmed) return;
 
@@ -165,88 +174,145 @@ export function RecordForm({
   const locked = busy || !canSave;
   const version = useMemo(() => recordVersion(values, inlineRows), [values, inlineRows]);
   const formRef = useRef<HTMLFormElement>(null);
-  useUnsavedGuard(formRef, version, { disabled: busy || !canSave });
+  // Derived from the result, not copied into state: the result already is the
+  // record of what the save said to do next.
+  const leaving = state?.ok ? (state.next ?? null) : null;
+  const { readUnsaved } = useUnsavedGuard(formRef, version, { disabled: busy || !canSave || leaving !== null });
   useSaveShortcut(formRef, { disabled: busy || !canSave });
+  const intentRef = useRef<HTMLInputElement>(null);
+
+  /*
+   * "Save and add another" lands on the add form by a full navigation: the same
+   * route would otherwise keep this form's state and offer the record just
+   * saved as the next one. `leaving` switches the unsaved guard off first, so
+   * the navigation is not met with its own prompt.
+   */
+  useEffect(() => {
+    if (leaving) window.location.assign(leaving);
+  }, [leaving]);
+
+  /*
+   * Counted by asking, never by listening: the drawn controls set their native
+   * inputs from state and fire no `input` event, so an event-driven count would
+   * miss exactly the edits the guard exists for. A few comparisons a second on
+   * a form is cheap.
+   */
+  const [unsaved, setUnsaved] = useState(0);
+  useEffect(() => {
+    if (!canSave) return;
+    const timer = window.setInterval(() => setUnsaved(readUnsaved()), 400);
+    return () => window.clearInterval(timer);
+  }, [canSave, readUnsaved]);
+
+  const sections = useMemo(() => recordSections(fieldsets, inlines), [fieldsets, inlines]);
+
+  function saveAndAdd() {
+    const form = formRef.current;
+    if (!form || !intentRef.current) return;
+    intentRef.current.value = "add";
+    form.requestSubmit();
+    intentRef.current.value = "";
+  }
 
   return (
-    <form ref={formRef} action={action} onSubmit={onSubmit} className="space-y-12">
-      {/* The data this form was drawn from. `saveRecord` recomputes it under a
-          row lock and refuses the save when the record has moved on since, so
-          a second tab cannot silently write back what it was shown. Outside
-          `RecordFields` and server-rendered, so a post before hydration carries
-          it too; only an update is compared. */}
-      {id !== null && <input type="hidden" name={VERSION_FIELD} value={version} />}
-      {/* Keyed on the stored data, never the form: the controls seed their state
-          once, so a revalidated record has to remount them -- while the form,
-          its action state and the "Saved." toast must not remount with them. */}
-      <RecordFields
-        key={version}
-        fieldsets={fieldsets}
-        inlines={inlines}
-        inlineRows={inlineRows}
-        values={values}
-        imageUrls={imageUrls}
-        imageAlts={imageAlts}
-        fieldErrors={fieldErrors}
-        locked={locked}
-      />
+    <form ref={formRef} action={action} onSubmit={onSubmit}>
+      <div className={sections.length > 1 ? "admin-form" : "admin-form admin-form-single"}>
+        {sections.length > 1 && <RecordToc sections={sections} fieldErrors={fieldErrors} />}
 
-      {/* The form-level message, for a rule no single field owns -- the pin cap,
-          or removing your own staff access. Field-level problems are shown at
-          the field and summarised here as one line. */}
-      {state && !state.ok && (
-        <p role="alert" className={ERROR_NOTE}>
-          {state.error}
-        </p>
-      )}
+        <div className="admin-form-body space-y-12">
+          {/* The data this form was drawn from. `saveRecord` recomputes it under a
+              row lock and refuses the save when the record has moved on since, so
+              a second tab cannot silently write back what it was shown. Outside
+              `RecordFields` and server-rendered, so a post before hydration carries
+              it too; only an update is compared. */}
+          {id !== null && <input type="hidden" name={VERSION_FIELD} value={version} />}
+          <input ref={intentRef} type="hidden" name="__intent" defaultValue="" />
+          {/* Keyed on the stored data, never the form: the controls seed their state
+              once, so a revalidated record has to remount them -- while the form,
+              its action state and the "Saved." toast must not remount with them. */}
+          <RecordFields
+            key={version}
+            fieldsets={fieldsets}
+            inlines={inlines}
+            inlineRows={inlineRows}
+            values={values}
+            imageUrls={imageUrls}
+            imageAlts={imageAlts}
+            fieldErrors={fieldErrors}
+            locked={locked}
+          />
+
+          {/* The form-level message, for a rule no single field owns -- the pin cap,
+              or removing your own staff access. Field-level problems are shown at
+              the field and summarised here as one line. */}
+          {state && !state.ok && (
+            <p role="alert" className={ERROR_NOTE}>
+              {state.error}
+            </p>
+          )}
+        </div>
+      </div>
 
       {/*
         Sticky, because these forms are long -- a blog post runs to about seven
-        thousand pixels, and the save button used to be all of it away from the
-        title. The negative margin lets the bar meet the edges of the admin's
-        content column rather than floating inside its padding; the `px-*` puts
-        the padding back so the buttons stay where they were.
-
-        Opaque rather than translucent: `backdrop-blur` over a scrolling form is
-        a repaint of the whole strip on every frame, and the palette has a solid
-        background that reads just as well.
+        thousand pixels. On a phone it sits above the tab bar (see the sheet),
+        and says what the page holds rather than leaving the buttons bare.
       */}
-      <div className={SAVE_BAR}>
+      <div className="admin-savebar">
         {canSave ? (
-          <button
-            type="submit"
-            disabled={busy}
-            className={PRIMARY_BUTTON}
-          >
-            {saving ? "Saving…" : id === null ? "Create" : "Save"}
-          </button>
+          <span className="admin-savebar-st" role="status">
+            {unsaved > 0 ? (
+              <>
+                <span className="admin-dot" aria-hidden="true" />
+                {unsaved} unsaved {unsaved === 1 ? "change" : "changes"}
+              </>
+            ) : (
+              "No unsaved changes"
+            )}
+            <span className="admin-kbd" aria-hidden="true">
+              Ctrl S
+            </span>
+          </span>
         ) : (
           /*
             The bar keeps its height and its place, so a read-only record is the
             same page with a different sentence in it rather than a page missing
-            its footer. Said in the bar the button would be in, which is where
-            somebody looks when they want to save.
+            its footer.
           */
-          <p className="text-sm text-zinc-500">
+          <span className="admin-savebar-st">
             You can view this {typeLabel.toLowerCase()} but not change it.
-          </p>
+          </span>
         )}
-
-        <Link
-          href={listHref}
-          className={QUIET_BUTTON}
-        >
-          {canSave ? "Cancel" : "Back"}
-        </Link>
 
         {canDelete && id !== null && (
           <button
             type="button"
             onClick={onDelete}
             disabled={busy}
-            className="ml-auto cursor-pointer rounded-full border border-zinc-800 px-4 py-1.5 text-sm text-red-400 transition-colors hover:border-red-900 hover:bg-red-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 disabled:cursor-default disabled:opacity-60"
+            className="admin-btn admin-btn-danger"
           >
             {deleting ? "Deleting…" : "Delete"}
+          </button>
+        )}
+
+        <Link href={listHref} className="admin-btn admin-btn-ghost">
+          {canSave ? "Cancel" : "Back"}
+        </Link>
+
+        {canSave && canAddAnother && (
+          /*
+            Not a submit button: the harnesses and the Ctrl S path both read
+            "the" submit button of a form, and this one only differs in the
+            intent it sets before it asks the form to submit.
+          */
+          <button type="button" onClick={saveAndAdd} disabled={busy} className="admin-btn">
+            Save and add another
+          </button>
+        )}
+
+        {canSave && (
+          <button type="submit" disabled={busy} className="admin-btn admin-btn-solid">
+            {saving ? "Saving…" : id === null ? "Create" : "Save"}
           </button>
         )}
       </div>

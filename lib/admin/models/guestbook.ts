@@ -91,6 +91,9 @@ export const chatMessageForm: AdminFormModel = {
   from: guestMessage,
   pk: guestMessage.id,
   label: (values) => preview(String(values.message ?? ""), 50) || "Message",
+  // A recursive hard delete with no tombstone, so it is the owner's alone --
+  // the rule the public guestbook's own delete already follows.
+  canDelete: "superuser",
   deleteWarning: "Replies to this message go with it -- the whole branch is removed.",
   cascades: [
     {

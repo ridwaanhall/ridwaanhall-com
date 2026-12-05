@@ -73,8 +73,10 @@ function rows(html) {
    * screen is covered and the sentence stays free to change.
    */
   if (/<td[^>]*colspan=/i.test(body)) return [];
+  // The selection box is not a column of the descriptor; skipping its cell
+  // keeps `row[n]` naming the descriptor's own nth column.
   return [...body.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((match) =>
-    [...match[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((cell) =>
+    [...match[1].matchAll(/<td(?![^>]*admin-tbl-check)[^>]*>([\s\S]*?)<\/td>/g)].map((cell) =>
       cell[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
     ),
   );
@@ -238,7 +240,7 @@ const leaks = (body) => ROW_MARKERS.filter((marker) => body.includes(marker));
  */
 function columnIndex(html, label) {
   const head = html.split("<thead")[1]?.split("</thead>")[0] ?? "";
-  const headers = [...head.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((cell) =>
+  const headers = [...head.matchAll(/<th(?![^>]*admin-tbl-check)[^>]*>([\s\S]*?)<\/th>/g)].map((cell) =>
     cell[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().toLowerCase(),
   );
   const at = headers.findIndex((text) => text.startsWith(label.toLowerCase()));
@@ -394,7 +396,9 @@ const notFound = ({ status, body }) => status === 404 || body.includes("Nothing 
       if (status !== 200 || !body.includes("Save")) broken.push(`${entry.key} (${status})`);
       continue;
     }
-    if (status !== 200 || !body.includes("<table")) {
+    // A genuinely empty table draws its empty state instead of a <table>.
+    const drawn = body.includes("<table") || (empty.has(entry.key) && / yet\./.test(body));
+    if (status !== 200 || !drawn) {
       broken.push(`${entry.key} (${status})`);
       continue;
     }
@@ -582,16 +586,22 @@ const notFound = ({ status, body }) => status === 404 || body.includes("Nothing 
     overflowing.join("; ") || `${widths.length * paths.length} measurements`,
   );
 
-  // The rail is a drawer below `lg`, and it is the only way to navigate there.
+  // Under 768 there is no rail: the tab bar is the way to navigate, and its
+  // "More" opens the full list. Nothing is on screen until that is pressed.
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(`${BASE}/admin/blog-post`, { waitUntil: "load" });
   await page.waitForTimeout(400);
-  const nav = page.locator("nav[aria-label='Admin sections']");
-  const hidden = (await nav.boundingBox())?.x ?? 0;
-  await page.click("button[aria-label='Open admin navigation']");
+  const railBox = await page.locator("nav[aria-label='Admin sections']").boundingBox();
+  const tabBar = await page.locator("nav.admin-tabbar").boundingBox();
+  const sheetBefore = await page.locator("#admin-more").count();
+  await page.click("nav.admin-tabbar button[aria-controls='admin-more']");
   await page.waitForTimeout(400);
-  const shown = (await nav.boundingBox())?.x ?? 0;
-  check("the drawer is off-screen until opened", hidden < 0 && shown >= 0, `${hidden} -> ${shown}`);
+  const sheetLinks = await page.locator("#admin-more a[href='/admin/blog-post']").count();
+  check(
+    "a phone has a tab bar and no rail, and More opens the full list",
+    railBox === null && tabBar !== null && sheetBefore === 0 && sheetLinks === 1,
+    `rail=${railBox ? "drawn" : "absent"} tabbar=${tabBar ? "drawn" : "absent"} sheet ${sheetBefore} -> ${sheetLinks} link(s)`,
+  );
 
   // --- a filter actually applies ---------------------------------------------
   /*

@@ -6,7 +6,7 @@ import { ChangelistSkeleton } from "@/components/admin/changelist-skeleton";
 import { NothingHere } from "@/components/admin/nothing-here";
 import { RecordScreen } from "@/components/admin/record-screen";
 import { RecordSkeleton } from "@/components/admin/record-skeleton";
-import { SectionTabs } from "@/components/admin/section-tabs";
+import { VocabularyList } from "@/components/admin/vocabulary-list";
 import { listModelFor } from "@/lib/admin/models";
 import type { AdminEntry } from "@/lib/admin/registry";
 import { resolveAdminRoute } from "@/lib/admin/route";
@@ -111,11 +111,17 @@ async function Sub({
       */}
       <ScreenHead title={section.label} lead={entry.blurb} />
 
-      <SectionTabs section={section} activeKey={entry.key} />
+      <div className="admin-split">
+        <Suspense fallback={<div className="admin-voc" aria-hidden="true" />}>
+          <VocabularyList activeKey={entry.key} />
+        </Suspense>
 
-      <Suspense fallback={<ChangelistSkeleton heading={false} />}>
-        <SectionList entry={entry} searchParams={searchParams} />
-      </Suspense>
+        <div className="min-w-0">
+          <Suspense fallback={<ChangelistSkeleton heading={false} />}>
+            <SectionList entry={entry} searchParams={searchParams} />
+          </Suspense>
+        </div>
+      </div>
     </div>
   );
 }

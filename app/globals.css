@@ -48,6 +48,8 @@
 /* The public site. Last, so its tokens and its scoped rules settle any tie with
    the shared sheets above. Every rule in it is anchored to the site shell. */
 @import "../styles/site.css";
+/* The admin's frame and overview, after everything above. */
+@import "../styles/admin-shell.css";
 
 /* ---------------------------------------------------------------------------
    Keep source detection off prose and off our own stylesheets

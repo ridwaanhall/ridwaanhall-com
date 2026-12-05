@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
-import { ForwardIcon } from "@/components/admin/admin-icons";
+import { AdminViewSite } from "@/components/admin/admin-view-site";
 import { RolePill } from "@/components/admin/role-pill";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -29,33 +29,30 @@ import type { StaffUser } from "@/lib/auth/staff";
  */
 export function AdminTopbar({ user }: { user: StaffUser }) {
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-zinc-800 bg-black/80 px-4 backdrop-blur-sm lg:px-6">
-      {/* Clears the fixed hamburger, which sits at the same corner below `lg`. */}
-      <div className="w-10 shrink-0 lg:hidden" aria-hidden="true" />
+    <header className="admin-top">
+      {/* The rail is absent on a phone, so the mark stands in for it. */}
+      <Link href="/admin" className="admin-ib admin-top-home" aria-label="Admin home">
+        <span className="admin-av" style={{ border: 0 }} aria-hidden="true">
+          {user.username.slice(0, 2)}
+        </span>
+      </Link>
 
       <AdminBreadcrumb />
 
-      <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+      <div className="admin-top-tools">
         {/*
           The name and the role, together, because either alone is half an
           answer: who is signed in, and what that account can do. There is no
           prop to thread -- `staffGate` already read the row this renders.
         */}
-        <span className="hidden items-center gap-2 md:inline-flex">
-          <span className="text-sm text-zinc-400">{user.fullName}</span>
+        <span className="admin-top-who">
+          <span>{user.fullName}</span>
           <RolePill role={adminRole(user.isSuperuser)} />
         </span>
 
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-zinc-400 transition-colors hover:text-indigo-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
-          title="Open the public site"
-        >
-          <span className="hidden sm:inline">View site</span>
-          <ForwardIcon aria-hidden="true" height={14} width={14} />
-        </Link>
+        <AdminViewSite />
 
-        <ThemeToggle iconSize="h-4 w-4" />
+        <ThemeToggle iconSize="h-4 w-4" className="admin-ib" />
 
         <form
           action={async () => {
@@ -65,7 +62,7 @@ export function AdminTopbar({ user }: { user: StaffUser }) {
         >
           <SignOutButton
             message="You'll need to sign in again to reach the admin."
-            className="cursor-pointer rounded-full border border-zinc-800 px-3.5 py-1 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-100 hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
+            className="admin-btn admin-btn-sm"
           />
         </form>
       </div>

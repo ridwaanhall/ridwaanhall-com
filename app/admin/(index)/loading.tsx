@@ -1,4 +1,4 @@
-import { ScreenHeadSkeleton, SkeletonBar } from "@/components/skeleton";
+import { SkeletonBar } from "@/components/skeleton";
 
 /**
  * The admin index, while it loads.
@@ -30,24 +30,55 @@ import { ScreenHeadSkeleton, SkeletonBar } from "@/components/skeleton";
  */
 export default function Loading() {
   return (
-    <div className="skeleton-pulse space-y-14" role="status" aria-busy="true">
+    <div className="skeleton-pulse" role="status" aria-busy="true">
       <span className="sr-only">Loading…</span>
-      <div className="space-y-14" aria-hidden="true">
-        <ScreenHeadSkeleton meta />
+      <div aria-hidden="true">
+        <div className="admin-head">
+          <div>
+            <SkeletonBar className="h-10 w-48" />
+            <SkeletonBar className="mt-3 h-4 w-72 max-w-full" />
+          </div>
+        </div>
 
-        {[6, 1, 1].map((rows, group) => (
-          <section key={group} className="grid gap-5 lg:grid-cols-12 lg:gap-10">
-            <SkeletonBar className="h-6 w-24 lg:col-span-3" />
-            <div className="grid gap-x-10 border-t border-zinc-800 sm:grid-cols-2 lg:col-span-9">
-              {Array.from({ length: rows }, (_, row) => (
-                <div key={row} className="border-b border-zinc-800 py-4">
-                  <SkeletonBar className="h-[18px] w-32" />
-                  <SkeletonBar className="mt-2 h-4 w-full max-w-xs" />
+        <div className="admin-kpis">
+          {[0, 1, 2, 3].map((kpi) => (
+            <div className="admin-kpi" key={kpi}>
+              <SkeletonBar className="h-4 w-16" />
+              <SkeletonBar className="my-1 h-7 w-12" />
+              <SkeletonBar className="h-4 w-24" />
+            </div>
+          ))}
+        </div>
+
+        <div className="admin-two">
+          {[0, 1].map((column) => (
+            <div className="admin-sec" key={column}>
+              <SkeletonBar className="mb-3 h-6 w-48" />
+              {[0, 1, 2, 3].map((row) => (
+                <div className="admin-list-row" key={row}>
+                  <div className="admin-list-main">
+                    <SkeletonBar className="h-[18px] w-40" />
+                    <SkeletonBar className="mt-2 h-4 w-56 max-w-full" />
+                  </div>
                 </div>
               ))}
             </div>
-          </section>
-        ))}
+          ))}
+        </div>
+
+        <div className="admin-sec">
+          <SkeletonBar className="mb-3 h-6 w-32" />
+          <div className="admin-areas">
+            {[4, 5, 3, 3, 3, 2].map((rows, column) => (
+              <div className="admin-areas-col" key={column}>
+                <SkeletonBar className="mb-2 h-3 w-20" />
+                {Array.from({ length: rows }, (_, row) => (
+                  <SkeletonBar className="my-2 h-4 w-3/4" key={row} />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

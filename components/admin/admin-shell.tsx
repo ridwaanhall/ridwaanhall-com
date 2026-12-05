@@ -3,11 +3,13 @@
 import { useCallback, useState } from "react";
 
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
+import { DeleteDialogProvider } from "@/components/admin/delete-dialog";
+import { JumpPalette } from "@/components/admin/jump-palette";
 import { RAIL_COOKIE, RAIL_MAX_AGE, RAIL_MINI } from "@/lib/admin/rail";
-import { cn } from "@/lib/utils/cn";
 
 /**
- * The admin's frame: the rail, and the column beside it.
+ * The admin's frame: the rail, and the column beside it. The rail sticks and the
+ * column takes the rest, so neither needs to know the other's width.
  *
  * A client component for one piece of state -- whether the rail is collapsed --
  * and everything else passes straight through. `topbar` and `children` arrive
@@ -38,6 +40,8 @@ export function AdminShell({
   isSuperuser,
   initialMini,
   permitted,
+  addable,
+  counts,
   topbar,
   children,
 }: {
@@ -61,6 +65,13 @@ export function AdminShell({
    * rail builds the Set once on its own side.
    */
   permitted: string[];
+  /**
+   * The keys this account may add to, for the palette's "New" actions --
+   * `permits(add)` asked on the server, passed as an array for the same reason.
+   */
+  addable: string[];
+  /** Row counts the rail shows beside a few screens; a plain object, for the same reason. */
+  counts: Record<string, number>;
   topbar: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -80,24 +91,20 @@ export function AdminShell({
   }, [mini]);
 
   return (
-    <div className="min-h-screen bg-black">
+    <div className="admin-shell">
       <AdminSidebar
         signedInAs={signedInAs}
         isSuperuser={isSuperuser}
         permitted={permitted}
+        counts={counts}
         mini={mini}
         onToggleMini={toggle}
       />
-      {/*
-        The same `admin-rail-shift` the rail carries, so the two move as one
-        thing. Without it the rail animates its width over 260ms while the
-        content jumps to the new gutter immediately, which reads as the page
-        breaking rather than as a panel closing.
-      */}
-      <div className={cn("admin-rail-shift", mini ? "lg:pl-18" : "lg:pl-64")}>
+      <div className="admin-col">
         {topbar}
-        {children}
+        <DeleteDialogProvider>{children}</DeleteDialogProvider>
       </div>
+      <JumpPalette permitted={permitted} addable={addable} />
     </div>
   );
 }

@@ -152,7 +152,13 @@ const submit = async () => {
     .locator('form:has(button[type="submit"]:text-matches("Save|Create"))')
     .locator('button[type="submit"]')
     .click();
-  await page.waitForTimeout(1400);
+  // A fixed pause is shorter than a dev-server save; the toast says it landed.
+  await page
+    .getByText(/Saved\.|Created\.|No changes to save|could not|not saved/i)
+    .first()
+    .waitFor({ timeout: 30000 })
+    .catch(() => {});
+  await page.waitForTimeout(600);
 };
 const toast = async () => (await page.locator("[data-sonner-toast]").first().textContent()) ?? "";
 /**
@@ -327,7 +333,9 @@ try {
   check("you cannot remove your own staff access", self?.isStaff === true);
   check(
     "and you are told why",
-    (await page.locator('[role="alert"]').first().textContent())?.includes("your own editor access"),
+    /your own editor access|always an editor/.test(
+      (await page.locator('form [role="alert"]').first().textContent()) ?? "",
+    ),
   );
 
   // --- read-only fields are not writable ------------------------------------
@@ -467,14 +475,24 @@ try {
   check("the new object is there", secondKey ? await objectExists(secondKey) : false);
   check(
     "and the one it replaced, which nothing else names, is gone",
-    (await objectExists(firstKey)) === false,
+    await (async () => {
+      // The release runs after the write; give the bucket a moment to agree.
+      for (let attempt = 0; attempt < 20; attempt++) {
+        if ((await objectExists(firstKey)) === false) return true;
+        await page.waitForTimeout(500);
+      }
+      return false;
+    })(),
     firstKey,
   );
 
   await page.goto(`${BASE}${ORGANIZATION}/${org.id}`, { waitUntil: "load" });
   await page.waitForTimeout(600);
   // The form field is `logo`; `logoId` is the column behind it.
-  await page.check('input[name="logo__clear"]');
+  // Ticking it asks first; the box stays unticked until the answer is yes.
+  await page.click('input[name="logo__clear"]');
+  await page.locator('#confirm-dialog button:has-text("Remove")').click();
+  await page.waitForTimeout(300);
   await submit();
 
   const [cleared] = await db
@@ -512,8 +530,10 @@ try {
   const survivor = await keyOf(untouched.logoId);
   await page.locator('button:has-text("Delete")').first().click();
   await page.waitForTimeout(500);
-  await page.locator('[aria-labelledby="confirm-dialog-title"] button').last().click();
-  await page.waitForTimeout(1800);
+  await page.locator('[aria-labelledby="admin-delete-title"] button').last().click();
+  // The toast says the delete landed; a dev-server delete outlasts a fixed pause.
+  await page.getByText(/deleted\./i).first().waitFor({ timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(1500);
 
   const remaining = await db
     .select({ id: organization.id })
@@ -531,7 +551,7 @@ try {
   // Scoped by `aria-labelledby`, not by role: Next's own dev overlay is also a
   // `role="dialog"`, so the plain selector matches two elements in development
   // and none of the difference is visible in a production build.
-  const dialog = page.locator('[aria-labelledby="confirm-dialog-title"]');
+  const dialog = page.locator('[aria-labelledby="admin-delete-title"]');
   const wording = (await dialog.textContent()) ?? "";
   check("deleting asks first", wording.toLowerCase().includes("delete this skill"), wording.slice(0, 60).trim());
   check(

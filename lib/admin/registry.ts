@@ -575,6 +575,8 @@ export function adminPath(entry: AdminEntry): string {
  * section standing in for its tabs.
  */
 export type AdminNavItem = {
+  /** The entry's key, or the section's: what a count or an icon is keyed on. */
+  key: string;
   /** Where the row goes. A section points at its first tab. */
   href: string;
   /** The pathname prefix that marks the row current. */
@@ -632,6 +634,7 @@ export function navItemsInGroup(group: AdminGroup, permitted?: PermittedKeys): A
     if (!reachable(entry, permitted)) continue;
     if (!entry.section) {
       items.push({
+        key: entry.key,
         href: adminPath(entry),
         match: adminPath(entry),
         label: entry.labelPlural,
@@ -660,6 +663,7 @@ export function navItemsInGroup(group: AdminGroup, permitted?: PermittedKeys): A
     if (!tabs[0]) continue;
 
     items.push({
+      key: section.key,
       href: adminPath(tabs[0]),
       match: `/admin/${section.key}`,
       label: section.label,

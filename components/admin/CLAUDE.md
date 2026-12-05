@@ -41,10 +41,13 @@ selectors and fails on a bare element name.
   over hairline-ruled rows rather than a bordered box. A box is kept only
   where it frames something that scrolls or floats -- the rich-text editor, a
   scrolling checkbox list, a popover, the dialog. The repeated class strings
-  (the title, the section title, the input, the primary, quiet, pill and
-  row-icon buttons, the save bar) live in `components/admin/control-classes.ts`;
-  a new screen uses them rather than writing its own, and its skeleton opens
-  with `ScreenHeadSkeleton`.
+  (the title, the section title, the input, the primary, pill and row-icon
+  buttons) live in `components/admin/control-classes.ts`; a new screen uses
+  them rather than writing its own, and its skeleton opens with
+  `ScreenHeadSkeleton`. The quiet button, the list's Add button and the save bar
+  are `.admin-btn-*` and `.admin-savebar` in `styles/admin-shell.css` now.
+  Deletes ask through `useDeleteConfirm` (`components/admin/delete-dialog.tsx`),
+  not the site's `useConfirm`, which keeps the unsaved-changes question.
 - **A label activates its control from anywhere inside its box, and a grid item
   is stretched to its cell.** The admin's field rows put the label in one column
   and the control in the next, so every label's box was as wide as the column

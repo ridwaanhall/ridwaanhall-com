@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { formSnapshot } from "./form-snapshot";
+import { countChanged, formSnapshot } from "./form-snapshot";
 
 const build = (entries: [string, string | File][]) => {
   const data = new FormData();
@@ -46,5 +46,16 @@ describe("formSnapshot", () => {
       formSnapshot(build([["img", file]])),
       formSnapshot(build([["img", new File(["abcd"], "p.png")]])),
     );
+  });
+});
+
+describe("countChanged", () => {
+  it("counts fields, not entries", () => {
+    const a = JSON.stringify([["title", "A"], ["tags", "1"], ["tags", "2"]]);
+    const b = JSON.stringify([["title", "A"], ["tags", "1"], ["tags", "3"], ["tags", "4"]]);
+    assert.equal(countChanged(a, a), 0);
+    assert.equal(countChanged(a, b), 1);
+    assert.equal(countChanged(a, JSON.stringify([["title", "B"], ["tags", "1"], ["tags", "2"]])), 1);
+    assert.equal(countChanged(a, "[]"), 2);
   });
 });

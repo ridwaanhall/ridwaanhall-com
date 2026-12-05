@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 
 import { BackIcon } from "@/components/admin/admin-icons";
-import { ROW_LINK, SECTION_TITLE } from "@/components/admin/control-classes";
+import { ROW_LINK } from "@/components/admin/control-classes";
 import { NothingHere } from "@/components/admin/nothing-here";
 import { KeyChip, ScreenHead } from "@/components/admin/screen-head";
 import { adminDateTime } from "@/lib/admin/format";
@@ -87,40 +87,52 @@ export default async function AdminHistoryRecordPage({ params }: PageProps<"/adm
         }
       />
 
-      <section>
-        <h2 className={`mb-3 ${SECTION_TITLE}`}>Changes</h2>
+      <section className="admin-sec">
+        <div className="admin-sec-h">
+          <h2 className="admin-t2">Changes</h2>
+          {href && (
+            <Link href={href as Route} className="admin-btn admin-btn-sm">
+              Open record
+            </Link>
+          )}
+        </div>
         {rows.length === 0 ? (
-          <p className="border-y border-zinc-800 py-4 text-sm text-zinc-500">No field values were recorded for this change.</p>
+          <p className="admin-meta">No field values were recorded for this change.</p>
         ) : (
-          <table className="w-full border-y border-zinc-800 text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800 text-left text-[12px] text-zinc-500">
-                <th scope="col" className="px-3 py-2.5 font-medium">Field</th>
-                <th scope="col" className="px-3 py-2.5 font-medium">Before</th>
-                <th scope="col" className="px-3 py-2.5 font-medium">After</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((change, index) => (
-                <tr key={`${change.label}-${index}`} className="border-t border-zinc-800/70 first:border-t-0">
-                  <th scope="row" className="px-3 py-2.5 text-left align-top font-medium text-zinc-200">
-                    {change.label}
-                  </th>
-                  {change.note ? (
-                    <td colSpan={2} className="px-3 py-2.5 align-top text-zinc-500">
-                      {change.note}
-                    </td>
-                  ) : (
-                    <>
-                      <td className="px-3 py-2.5 align-top wrap-anywhere text-zinc-400">{change.before}</td>
-                      <td className="px-3 py-2.5 align-top wrap-anywhere text-zinc-300">{change.after}</td>
-                    </>
-                  )}
+          <div className="admin-tbl-box">
+            <table className="admin-tbl admin-diff">
+              <thead>
+                <tr>
+                  <th scope="col">Field</th>
+                  <th scope="col">Before</th>
+                  <th scope="col">After</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((change, index) => (
+                  <tr key={`${change.label}-${index}`}>
+                    <th scope="row" className="admin-diff-field">
+                      {change.label}
+                    </th>
+                    {change.note ? (
+                      <td colSpan={2} className="admin-mute">
+                        {change.note}
+                      </td>
+                    ) : (
+                      <>
+                        <td className="admin-old">{change.before}</td>
+                        <td>{change.after}</td>
+                      </>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
+        <p className="admin-meta admin-note">
+          Fields that did not change are left out; redacted values show only that they changed.
+        </p>
       </section>
     </div>
   );

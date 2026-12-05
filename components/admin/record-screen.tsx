@@ -92,6 +92,7 @@ export async function RecordScreen({ entry, id }: { entry: AdminEntry; id: strin
           typeLabel={entry.label}
           canSave={permits(actor, entry.key, "change", form)}
           canDelete={permits(actor, entry.key, "delete", form)}
+          canAddAnother={permits(actor, entry.key, "add", form)}
           deleteWarning={form.deleteWarning}
           listHref={adminPath(entry) as Route}
         />

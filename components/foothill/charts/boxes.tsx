@@ -119,7 +119,7 @@ export function EmptyTrack({ label, height = 56 }: { label: string; height?: num
   );
 }
 
-export function Axis({ labels }: { labels: string[] }) {
+function Axis({ labels }: { labels: string[] }) {
   return (
     <div className="axis mono mute" aria-hidden="true">
       {labels.map((label) => (

@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
 
@@ -151,7 +151,7 @@ export function CvViewer({ generated }: { generated?: string }) {
     <AnimatePresence>
       {open && (
         <>
-          <motion.div
+          <m.div
             key="cv-backdrop"
             className="backdrop"
             style={{ zIndex: 82 }}
@@ -160,7 +160,7 @@ export function CvViewer({ generated }: { generated?: string }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           />
-          <motion.div
+          <m.div
             key="cv"
             className="cv-view"
             role="dialog"
@@ -247,7 +247,7 @@ export function CvViewer({ generated }: { generated?: string }) {
                 ))
               )}
             </div>
-          </motion.div>
+          </m.div>
         </>
       )}
     </AnimatePresence>

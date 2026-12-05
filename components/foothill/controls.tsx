@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useId, useState } from "react";
 
 import { Icon, type IconName } from "@/components/foothill/icons";
@@ -41,7 +41,7 @@ export function ActionButton({
   children: React.ReactNode;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "type" | "children" | "className">) {
   return (
-    <motion.button
+    <m.button
       type={type}
       className={cn("btn", ghost && "ghost", sm && "sm", wide && "wide", className)}
       disabled={disabled}
@@ -52,7 +52,7 @@ export function ActionButton({
     >
       {typeof icon === "string" ? <Icon name={icon as IconName} /> : icon}
       {children}
-    </motion.button>
+    </m.button>
   );
 }
 
@@ -80,7 +80,7 @@ export function Chips<T extends string>({
           aria-pressed={value === key}
           onClick={() => onChange(key)}
         >
-          {value === key && <motion.span className="bgpill" layoutId={`chip-${id}`} transition={SPRING} />}
+          {value === key && <m.span className="bgpill" layoutId={`chip-${id}`} transition={SPRING} />}
           <span>{text}</span>
           {count != null && <span className="n">{count}</span>}
         </button>
@@ -134,7 +134,7 @@ export function Seg<T extends string>({
           aria-pressed={value === key}
           onClick={() => onChange(key)}
         >
-          {value === key && <motion.span className="bgpill" layoutId={`seg-${id}`} transition={SPRING} />}
+          {value === key && <m.span className="bgpill" layoutId={`seg-${id}`} transition={SPRING} />}
           {icon && <Icon name={icon} size={14} />}
           {text}
         </button>
@@ -167,24 +167,24 @@ export function Disclosure({
       <button type="button" className="disc-btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         {inline ? (
           <>
-            <motion.span className="pm" animate={{ rotate: open ? 180 : 0 }} transition={SPRING}>
+            <m.span className="pm" animate={{ rotate: open ? 180 : 0 }} transition={SPRING}>
               <Icon name={open ? "minus" : "plus"} size={12} />
-            </motion.span>
+            </m.span>
             <span>{label}</span>
           </>
         ) : (
           <>
             <span style={{ minWidth: 0, flex: 1 }}>{label}</span>
             {right}
-            <motion.span className="pm" animate={{ rotate: open ? 180 : 0 }} transition={SPRING}>
+            <m.span className="pm" animate={{ rotate: open ? 180 : 0 }} transition={SPRING}>
               <Icon name={open ? "minus" : "plus"} size={14} />
-            </motion.span>
+            </m.span>
           </>
         )}
       </button>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div
+          <m.div
             id={id}
             key="body"
             className="disc-body"
@@ -194,7 +194,7 @@ export function Disclosure({
             transition={{ duration: 0.45, ease: EASE }}
           >
             {children}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>
@@ -234,7 +234,7 @@ export function CopyButton({
       })
       .catch(() => notify("The clipboard is not available here", "error"));
   return (
-    <motion.button
+    <m.button
       type="button"
       className={cn("btn ghost", sm && "sm")}
       onClick={copy}
@@ -242,7 +242,7 @@ export function CopyButton({
       aria-live="polite"
     >
       <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
+        <m.span
           key={done ? "label-done" : "label"}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
@@ -250,10 +250,10 @@ export function CopyButton({
           transition={{ duration: 0.18 }}
         >
           {done ? doneLabel : label}
-        </motion.span>
+        </m.span>
       </AnimatePresence>
       <AnimatePresence mode="wait" initial={false}>
-        <motion.span
+        <m.span
           key={done ? "done" : "copy"}
           initial={{ opacity: 0, scale: 0.5 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -262,9 +262,9 @@ export function CopyButton({
           style={{ display: "grid" }}
         >
           <Icon name={done ? "check" : "copy"} />
-        </motion.span>
+        </m.span>
       </AnimatePresence>
-    </motion.button>
+    </m.button>
   );
 }
 
@@ -273,7 +273,7 @@ export function RetryButton({ onRetry, busy: external }: { onRetry: () => void; 
   const [own, setOwn] = useState(false);
   const busy = external ?? own;
   return (
-    <motion.button
+    <m.button
       type="button"
       className="btn ghost sm"
       whileTap={{ scale: 0.96 }}
@@ -284,15 +284,15 @@ export function RetryButton({ onRetry, busy: external }: { onRetry: () => void; 
         setTimeout(() => setOwn(false), 900);
       }}
     >
-      <motion.span
+      <m.span
         style={{ display: "grid" }}
         animate={busy ? { rotate: 360 } : { rotate: 0 }}
         transition={busy ? { repeat: Infinity, duration: 0.8, ease: "linear" } : { duration: 0 }}
       >
         <Icon name="refresh" />
-      </motion.span>
+      </m.span>
       {busy ? "Asking again" : "Try again"}
-    </motion.button>
+    </m.button>
   );
 }
 
@@ -317,7 +317,7 @@ export function LocalClock({ offsetMinutes = 7 * 60 }: { offsetMinutes?: number 
     <span className="clock num">
       {[...time].map((char, index) => (
         <AnimatePresence mode="popLayout" initial={false} key={index}>
-          <motion.span
+          <m.span
             key={char + index}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
@@ -325,7 +325,7 @@ export function LocalClock({ offsetMinutes = 7 * 60 }: { offsetMinutes?: number 
             transition={{ duration: 0.35, ease: EASE }}
           >
             {char}
-          </motion.span>
+          </m.span>
         </AnimatePresence>
       ))}
     </span>

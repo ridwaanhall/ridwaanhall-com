@@ -4,7 +4,7 @@ import { Bar, HeadSkeleton, LinesSkeleton, PageSkeleton } from "@/components/foo
 export function LegalSkeleton() {
   return (
     <PageSkeleton>
-      <HeadSkeleton facts={3} />
+      <HeadSkeleton facts={3} ledger />
       <div className="wrap about" style={{ paddingBottom: 72 }}>
         <div className="toc" style={{ display: "grid", gap: 10, alignContent: "start", padding: "12px 0" }}>
           {Array.from({ length: 7 }, (_, i) => (

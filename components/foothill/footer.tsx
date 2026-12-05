@@ -5,6 +5,7 @@ import { CopyButton } from "@/components/foothill/controls";
 import { EmailOff } from "@/components/foothill/email-off";
 import { FooterTwin, GiantWord, LlmsLink } from "@/components/foothill/footer-parts";
 import { Icon, type IconName } from "@/components/foothill/icons";
+import { Roll } from "@/components/foothill/roll";
 import { Button, Facts } from "@/components/foothill/ui";
 import type { AboutData } from "@/lib/data/about";
 import { GUESTBOOK_ENABLED } from "@/lib/nav";
@@ -38,15 +39,6 @@ const SITE_LINKS = [
   ["/privacy-policy", "Privacy"],
   ["/terms", "Terms"],
 ] as const;
-
-/** A footer link: the label rolls up to a copy of itself, the icon darkens. */
-function Roll({ children }: { children: string }) {
-  return (
-    <span className="roll">
-      <span>{children}</span>
-    </span>
-  );
-}
 
 /**
  * The foot of every page: an invitation to write, where else he is, how to

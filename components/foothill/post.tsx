@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { LayoutGroup, m, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 
 import { Disclosure, SPRING } from "@/components/foothill/controls";
@@ -43,7 +43,7 @@ export function PostContents({ entries }: { entries: Entry[] }) {
     <LayoutGroup id={group}>
       {entries.map(({ id, label }) => (
         <a key={id} href={`#${id}`} className={current === id ? "on" : undefined} onClick={go(id)}>
-          {current === id && <motion.span className="mark" layoutId={`${group}-mark`} transition={SPRING} />}
+          {current === id && <m.span className="mark" layoutId={`${group}-mark`} transition={SPRING} />}
           {label}
         </a>
       ))}

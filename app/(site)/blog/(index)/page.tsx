@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { PostCard } from "@/components/foothill/cards";
+import { PostRow } from "@/components/foothill/cards";
 import { MAIN } from "@/components/foothill/layout";
 import { PageMotion, Reveal } from "@/components/foothill/motion";
 import { postView } from "@/components/foothill/rows";
@@ -87,9 +87,9 @@ export default async function BlogPage({ searchParams }: { searchParams: Writing
             {featured.length > 0 && (
               <section className="wrap sec" style={{ borderTop: 0, paddingTop: 0 }}>
                 <Heading title="Start here" count={featured.length} note="Picked as the best way in." />
-                <Reveal stagger className="pgrid three">
+                <Reveal stagger className="rows">
                   {featured.map((post) => (
-                    <PostCard key={post.slug} post={post} />
+                    <PostRow key={post.slug} post={post} note={post.summary} />
                   ))}
                 </Reveal>
               </section>

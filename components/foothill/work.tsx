@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { AnimatePresence, LayoutGroup, m } from "motion/react";
 import { SiteImage } from "@/components/foothill/site-image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -94,6 +94,8 @@ export function WorkExplorer({
     const counts = new Map<string, number>();
     const labels = new Map<string, string>();
     projects.forEach((project) => {
+      // An uncategorised project has no slug; it counts under All, and a "" chip would share All's key.
+      if (!project.kindSlug) return;
       counts.set(project.kindSlug, (counts.get(project.kindSlug) ?? 0) + 1);
       labels.set(project.kindSlug, project.kind);
     });
@@ -134,14 +136,14 @@ export function WorkExplorer({
     if (filters.view === "rows" && filters.sort === "new" && project.year !== lastYear) {
       lastYear = project.year;
       items.push(
-        <motion.div layout key={`y${project.year}`} className="yr mono mute" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <m.div layout key={`y${project.year}`} className="yr mono mute" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           {project.year ?? "Undated"}
-        </motion.div>,
+        </m.div>,
       );
     }
     items.push(
       filters.view === "grid" ? (
-        <motion.div
+        <m.div
           layout
           key={project.slug}
           initial={{ opacity: 0, scale: 0.97 }}
@@ -165,9 +167,9 @@ export function WorkExplorer({
               <Avail demo={Boolean(project.demo)} source={Boolean(project.source)} />
             </div>
           </Link>
-        </motion.div>
+        </m.div>
       ) : (
-        <motion.div layout key={project.slug} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+        <m.div layout key={project.slug} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
           <Link className="prow" href={`/projects/${project.slug}`}>
             <span className="mini">{project.image ? <SiteImage src={project.image} alt="" width={112} height={70} /> : <NoImage title={project.title} kind={project.kindSlug} />}</span>
             <span className="t">{project.title}</span>
@@ -179,7 +181,7 @@ export function WorkExplorer({
               {project.featured && <Tag>Featured</Tag>}
             </span>
           </Link>
-        </motion.div>
+        </m.div>
       ),
     );
   }
@@ -270,7 +272,7 @@ export function WorkExplorer({
                   onClick={() => (count === 0 && !on ? undefined : set({ status: slug }))}
                   title={slug ? `${label}: ${[count === 0 && !on ? "no project is at this stage yet." : null, description].filter(Boolean).join(" ")}` : undefined}
                 >
-                  {on && <motion.span className="bgpill" layoutId="chip-status" transition={SPRING} />}
+                  {on && <m.span className="bgpill" layoutId="chip-status" transition={SPRING} />}
                   <span>{label}</span>
                   <span className="n">{count}</span>
                 </button>
@@ -293,12 +295,12 @@ export function WorkExplorer({
         </p>
       )}
       <LayoutGroup>
-        <motion.div layout className={filters.view === "grid" ? "pgrid three" : "rows"}>
+        <m.div layout className={filters.view === "grid" ? "pgrid three" : "rows"}>
           {/* `initial={false}`: the cards the server painted are not hidden and shown again. */}
           <AnimatePresence mode="popLayout" initial={false}>
             {items}
           </AnimatePresence>
-        </motion.div>
+        </m.div>
       </LayoutGroup>
       {!list.length && (
         <Empty

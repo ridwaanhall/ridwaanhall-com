@@ -26,6 +26,7 @@ export function LegalDocumentPage({ document, siblings }: { document: LegalDocum
           title={document.title}
           lead={document.summary || undefined}
           markdown={document.url}
+          ledger
           facts={[
             ["Updated", longDate(document.last_updated)],
             ["Sections", document.sections.length],

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PostCard } from "@/components/foothill/cards";
+import { PostRow } from "@/components/foothill/cards";
 import { CopyButton } from "@/components/foothill/controls";
 import { MAIN } from "@/components/foothill/layout";
 import { PageMotion, Reveal } from "@/components/foothill/motion";
@@ -74,6 +74,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
           title={post.title}
           lead={post.description}
           markdown={`/blog/${post.slug}`}
+          ledger
           facts={[
             ["By", post.author || about.name],
             ["Published", view.date],
@@ -83,7 +84,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
         />
         {view.image && (
           <section className="wrap">
-            <Thumb src={view.image} alt={view.imageAlt} title={post.title} ratio="16 / 8" priority eye={false} sizes="(min-width: 1200px) 1104px, 100vw" />
+            <Thumb src={view.image} alt={view.imageAlt} title={post.title} ratio="16 / 8" priority sizes="(min-width: 1200px) 1104px, 100vw" />
           </section>
         )}
         <article className="wrap post-grid">
@@ -159,9 +160,9 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
                 {`All ${posts.length} posts`}
               </TextLink>
             </Heading>
-            <Reveal stagger className="pgrid three">
+            <Reveal stagger className="rows">
               {related.map((entry) => (
-                <PostCard key={entry.slug} post={entry} />
+                <PostRow key={entry.slug} post={entry} note={entry.summary} />
               ))}
             </Reveal>
           </section>

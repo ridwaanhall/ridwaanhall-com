@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { Disclosure } from "@/components/foothill/controls";
 import { CvButton } from "@/components/foothill/cv";
 import { EmailOff } from "@/components/foothill/email-off";
 import { MAIN } from "@/components/foothill/layout";
@@ -32,10 +31,10 @@ function heading(openToWork: boolean, hiring: boolean) {
 }
 
 /** A titled list, as the page's columns are made of. A list nobody filled in is left out. */
-function List({ title, items }: { title: string; items: string[] }) {
+function List({ title, items, className }: { title: string; items: string[]; className?: string }) {
   if (!items.length) return null;
   return (
-    <div>
+    <div className={className}>
       <p className="meta" style={{ marginBottom: 10 }}>
         {title}
       </p>
@@ -119,9 +118,10 @@ function OpenToWork({ data, tools }: { data: OpenToWorkData; tools: Record<strin
       <section className="wrap sec">
         <Heading title="Work I would point to" count={data.portfolio_highlights.length} />
         {data.portfolio_highlights.length ? (
-          <Reveal stagger className="pgrid three">
-            {data.portfolio_highlights.map((item) => (
+          <Reveal stagger className="rows">
+            {data.portfolio_highlights.map((item, i) => (
               <div key={item.title} className="feature">
+                <span className="mono mute">{String(i + 1).padStart(2, "0")}</span>
                 <h3 className="t3">{item.title}</h3>
                 <p className="meta">{item.description}</p>
               </div>
@@ -183,36 +183,35 @@ function Hiring({ data }: { data: HiringData }) {
           }
         />
       ) : (
-        <div className="rows">
-          {data.positions.map((position, index) => (
-            <div key={position.title} style={{ borderBottom: "1px solid var(--fh-line)" }}>
-              <Disclosure
-                open={index === 0}
-                label={
-                  <span style={{ display: "grid" }}>
-                    <span className="t3">{position.title}</span>
-                    <span className="meta">
-                      {[position.experience_required, position.salary_range, position.type, position.location].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                }
-              >
-                <div className="pgrid" style={{ paddingBottom: 20 }}>
-                  <List title="What you would do" items={position.responsibilities} />
-                  <List title="Skills" items={position.skills_required} />
-                  <List title="Technical" items={data.requirements.technical} />
-                  <List title="General" items={data.requirements.general} />
-                  <List title="What you get" items={position.benefits} />
-                </div>
-              </Disclosure>
-            </div>
+        <div className={data.positions.length > 1 ? "pgrid pos-grid" : "stack"}>
+          {data.positions.map((position) => (
+            <article key={position.title} className="panel pos">
+              <div>
+                <h3 className="t3">{position.title}</h3>
+                <p className="meta">
+                  {[position.experience_required, position.salary_range, position.type, position.location].filter(Boolean).join(" · ")}
+                </p>
+              </div>
+              <List title="What you would do" items={position.responsibilities} />
+              <List title="Skills" items={position.skills_required} />
+              <List title="What you get" items={position.benefits} />
+            </article>
           ))}
         </div>
       )}
-      <div className="pgrid three" style={{ marginTop: 32, gap: 32 }}>
-        <List title="How we work" items={data.company_culture} />
-        <List title="The process" items={data.application_process} />
-        <div>
+      {data.contact_info.application_email && (
+        <div className="apply-once">
+          <EmailOff address={data.contact_info.application_email} link className="btn sm" icon="mail" newTab>
+            Apply by email
+          </EmailOff>
+        </div>
+      )}
+      <div className="skills-grid" style={{ marginTop: 32 }}>
+        <List className="sk-row" title="Technical" items={data.requirements.technical} />
+        <List className="sk-row" title="General" items={data.requirements.general} />
+        <List className="sk-row" title="How we work" items={data.company_culture} />
+        <List className="sk-row" title="The process" items={data.application_process} />
+        <div className="sk-row">
           <Facts
             rows={
               [
@@ -222,18 +221,7 @@ function Hiring({ data }: { data: HiringData }) {
               ].filter(Boolean) as [string, string][]
             }
           />
-          {data.additional_notes && (
-            <p className="meta" style={{ marginTop: 14 }}>
-              {data.additional_notes}
-            </p>
-          )}
-          {data.contact_info.application_email && (
-            <div style={{ marginTop: 18 }}>
-              <EmailOff address={data.contact_info.application_email} link className="btn sm" icon="mail" newTab>
-                Apply by email
-              </EmailOff>
-            </div>
-          )}
+          {data.additional_notes && <p className="meta">{data.additional_notes}</p>}
         </div>
       </div>
     </section>

@@ -2,7 +2,10 @@
 
 import { useRef } from "react";
 
-import { EASE, gsap, MOTION_OK, SplitText, useGSAP } from "@/lib/motion/gsap";
+import type { SplitText as SplitTextInstance } from "gsap/SplitText";
+
+import { EASE, MOTION_OK, type GsapKit } from "@/lib/motion/gsap";
+import { useGsapEffect } from "@/lib/motion/use-gsap";
 import { useMountedByHydration } from "@/lib/motion/use-hydrated-mount";
 import { cn } from "@/lib/utils/cn";
 
@@ -24,6 +27,13 @@ import { cn } from "@/lib/utils/cn";
  *   that reveals it anyway if no script ever runs).
  *
  * Everything is gated on `prefers-reduced-motion: no-preference`.
+ *
+ * GSAP is not part of the page's own script: `useGsapEffect` fetches it when a
+ * component mounts. On a document's first page it lands after the server's
+ * markup has been painted, so every setup below also takes `late` and leaves
+ * what is already on screen alone -- a held element still hidden by the CSS
+ * fallback may still enter, one the fallback has revealed is never played
+ * again, and nothing visible is hidden to be shown a moment later.
  */
 
 /** Whether a block that just mounted may play its entrance. */
@@ -55,9 +65,38 @@ function onSeen(el: Element, play: () => void): () => void {
   return () => observer.disconnect();
 }
 
+/**
+ * Tell `toggle` whether an element is on screen, each time that changes.
+ *
+ * The same observer as `onSeen`, kept running in both directions: for what
+ * should only run while it can be seen -- a marquee, say -- and never a
+ * ScrollTrigger, whose start would be worked out against the previous page's
+ * scroll after a client navigation.
+ */
+export function whileSeen(el: Element, toggle: (visible: boolean) => void): () => void {
+  const observer = new IntersectionObserver((entries) => toggle(entries[entries.length - 1].isIntersecting));
+  observer.observe(el);
+  return () => observer.disconnect();
+}
+
 /** Hand a held element from the CSS fallback to GSAP. */
-function release(el: Element) {
+function release({ gsap }: GsapKit, el: Element) {
   if (el.hasAttribute("data-fh-hold")) gsap.set(el, { animation: "none", visibility: "visible" });
+}
+
+/**
+ * Whether an entrance may still start for an element, given that GSAP arrived
+ * `late` (after the page was painted).
+ *
+ * A held element is still invisible until the CSS fallback reveals it, so it
+ * may enter for as long as it is hidden; once revealed, playing it again would
+ * be a replay. Anything else is visible from the first paint, so it may be
+ * hidden for an entrance only while it is wholly below the fold.
+ */
+function mayStart(el: Element, late: boolean): boolean {
+  if (!late) return true;
+  if (el.hasAttribute("data-fh-hold")) return getComputedStyle(el).visibility === "hidden";
+  return el.getBoundingClientRect().top >= window.innerHeight;
 }
 
 /**
@@ -74,21 +113,28 @@ export function PageMotion() {
   const marker = useRef<HTMLSpanElement>(null);
   const fresh = useMountedByHydration();
 
-  useGSAP(() => {
+  useGsapEffect((kit, late) => {
+    const { gsap, SplitText } = kit;
     const scope = marker.current?.closest("main");
     if (!scope) return;
     const arriving = (selector: string) =>
       Array.from(scope.querySelectorAll<HTMLElement>(selector)).filter(
-        (el) => !el.closest("[data-fh-scope]") && (!fresh || el.hasAttribute("data-fh-hold")),
+        (el) =>
+          !el.closest("[data-fh-scope]") && (!fresh || el.hasAttribute("data-fh-hold")) && mayStart(el, late),
       );
 
     const mm = gsap.matchMedia();
     mm.add(MOTION_OK, () => {
+      // Read before releasing: whether the fallback has already revealed an
+      // element is what `mayStart` asks, and releasing makes everything visible.
+      const splits = arriving("[data-fh-split]");
+      const chars = arriving("[data-fh-chars]");
+      const enter = arriving("[data-fh-enter]");
       scope.querySelectorAll("[data-fh-hold]").forEach((el) => {
-        if (!el.closest("[data-fh-scope]")) release(el);
+        if (!el.closest("[data-fh-scope]")) release(kit, el);
       });
 
-      arriving("[data-fh-split]").forEach((heading) => {
+      splits.forEach((heading) => {
         SplitText.create(heading, {
           type: "lines,words",
           mask: "lines",
@@ -106,7 +152,7 @@ export function PageMotion() {
       });
 
       // A name rises letter by letter, out of a mask one line tall.
-      arriving("[data-fh-chars]").forEach((heading) => {
+      chars.forEach((heading) => {
         SplitText.create(heading, {
           type: "chars",
           mask: "chars",
@@ -117,7 +163,6 @@ export function PageMotion() {
         });
       });
 
-      const enter = arriving("[data-fh-enter]");
       if (enter.length) {
         gsap.from(enter, {
           y: 18,
@@ -132,33 +177,46 @@ export function PageMotion() {
 
       // Section titles rise by line the first time they scroll into view --
       // only those below the fold when the page arrived, so nothing the
-      // server painted on screen is hidden and shown again.
+      // server painted on screen is hidden and shown again. The split happens
+      // in the callback: a title never seen is never measured, and until it is
+      // seen it is simply held invisible.
       const stops: (() => void)[] = [];
       scope.querySelectorAll<HTMLElement>(".sec-h h2").forEach((heading) => {
         if (heading.closest("[data-fh-scope]")) return;
-        if (fresh && heading.getBoundingClientRect().top < window.innerHeight) return;
-        const split = SplitText.create(heading, { type: "lines", mask: "lines", linesClass: "fh-line" });
-        const tween = gsap.from(split.lines, { yPercent: 105, duration: 0.9, ease: "expo.out", paused: true, onComplete: () => split.revert() });
-        stops.push(onSeen(heading, () => tween.play()));
+        if ((fresh || late) && heading.getBoundingClientRect().top < window.innerHeight) return;
+        gsap.set(heading, { autoAlpha: 0 });
+        stops.push(
+          onSeen(heading, () => {
+            const split = SplitText.create(heading, { type: "lines", mask: "lines", linesClass: "fh-line" });
+            gsap.set(heading, { autoAlpha: 1 });
+            gsap.from(split.lines, { yPercent: 105, duration: 0.9, ease: "expo.out", onComplete: () => split.revert() });
+          }),
+        );
       });
 
-      // A statement sharpens word by word from a blur, tied to the scroll.
+      return () => stops.forEach((stop) => stop());
+    });
+
+    // A statement sharpens word by word, tied to the scroll. Opacity only: a
+    // blur filter repaints every word on every frame, and a phone has no room
+    // for that, so under 768px the statement is simply there.
+    mm.add(`${MOTION_OK} and (min-width: 768px)`, () => {
       scope.querySelectorAll<HTMLElement>("[data-fh-blur]").forEach((paragraph) => {
-        const split = SplitText.create(paragraph, { type: "words" });
+        // A statement already on screen when GSAP lands is left whole: dimming
+        // it now would be the late hiding of text the reader may be reading.
+        if (!mayStart(paragraph, late)) return;
+        const words = SplitText.create(paragraph, { type: "words" });
         gsap.fromTo(
-          split.words,
-          { opacity: 0.12, filter: "blur(5px)" },
+          words.words,
+          { opacity: 0.12 },
           {
             opacity: 1,
-            filter: "blur(0px)",
             stagger: 0.08,
             ease: "none",
             scrollTrigger: { trigger: paragraph, start: "top 82%", end: "bottom 50%", scrub: true },
           },
         );
       });
-
-      return () => stops.forEach((stop) => stop());
     });
 
     return () => mm.revert();
@@ -196,33 +254,40 @@ export function Reveal({
   const ref = useRef<HTMLElement>(null);
   const byHydration = useMountedByHydration();
 
-  useGSAP(() => {
+  useGsapEffect((kit, late) => {
+    const { gsap, SplitText } = kit;
     const block = ref.current;
-    if (!block || !mayEnter(block, byHydration)) return;
+    if (!block || !mayEnter(block, byHydration) || !mayStart(block, late)) return;
 
     const mm = gsap.matchMedia();
     mm.add(MOTION_OK, () => {
-      release(block);
-      const split = lines
-        ? SplitText.create(block, { type: "lines,words", mask: "lines", linesClass: "fh-line" })
-        : null;
-      const tween = split
-        ? gsap.from(split.words, { yPercent: 110, rotate: 3, duration: 1, ease: "expo.out", stagger: 0.025, delay, paused: true })
-        : gsap.from(stagger ? Array.from(block.children) : block, {
-            y: 28,
-            autoAlpha: 0,
-            duration: 0.9,
-            ease: EASE,
-            stagger: 0.07,
-            delay,
-            paused: true,
-            clearProps: "transform,opacity",
-          });
-      const stop = onSeen(block, () => tween.play());
-      return () => {
-        stop();
-        split?.revert();
-      };
+      release(kit, block);
+      let split: SplitTextInstance | null = null;
+      if (lines) {
+        // Split when seen, not on mount. Held invisible until then only when
+        // below the fold: a block already on screen is never hidden and shown again.
+        if (block.getBoundingClientRect().top >= window.innerHeight) gsap.set(block, { autoAlpha: 0 });
+        const stop = onSeen(block, () => {
+          split = SplitText.create(block, { type: "lines,words", mask: "lines", linesClass: "fh-line" });
+          gsap.set(block, { autoAlpha: 1 });
+          gsap.from(split.words, { yPercent: 110, rotate: 3, duration: 1, ease: "expo.out", stagger: 0.025, delay });
+        });
+        return () => {
+          stop();
+          split?.revert();
+        };
+      }
+      const tween = gsap.from(stagger ? Array.from(block.children) : block, {
+        y: 28,
+        autoAlpha: 0,
+        duration: 0.9,
+        ease: EASE,
+        stagger: 0.07,
+        delay,
+        paused: true,
+        clearProps: "transform,opacity",
+      });
+      return onSeen(block, () => tween.play());
     });
     return () => mm.revert();
   });
@@ -236,68 +301,6 @@ export function Reveal({
     >
       {children}
     </Component>
-  );
-}
-
-/**
- * A label whose letters roll over on hover: each character slides up and its
- * copy rises from underneath, one after another.
- *
- * The copy is a text-shadow on the character rather than a second copy of the
- * text, so the label's text -- what a screen reader, a search and every
- * harness reads -- is exactly what was passed in. It listens on the nearest
- * link or button, so the whole control triggers it, not just the word.
- */
-export function Roll({ children, className }: { children: string; className?: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-
-  useGSAP(() => {
-    const el = ref.current;
-    if (!el) return;
-    const mm = gsap.matchMedia();
-    mm.add(`${MOTION_OK} and (hover: hover)`, () => {
-      const split = SplitText.create(el, { type: "chars", charsClass: "fh-roll-char" });
-      const host = el.closest<HTMLElement>("a, button, summary, label") ?? el;
-      // Inside a filled or outlined button the letters leave through the
-      // button's own edge, not the label's: the copy waits a whole button
-      // height below, and the button clips both.
-      const look = getComputedStyle(host);
-      const boxed = host !== el && (look.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(look.borderTopWidth) > 0);
-      const gap = boxed ? host.getBoundingClientRect().height : 0;
-      const overflow = host.style.overflow;
-      if (boxed) {
-        el.style.overflow = "visible";
-        el.style.setProperty("--fh-roll-gap", `${gap}px`);
-        host.style.overflow = "hidden";
-      }
-      const roll = gsap
-        .timeline({ paused: true })
-        .to(split.chars, { ...(boxed ? { y: -gap } : { yPercent: -100 }), duration: 0.5, ease: "power3.inOut", stagger: 0.016 });
-      const play = () => roll.play();
-      const back = () => roll.reverse();
-      host.addEventListener("pointerenter", play);
-      host.addEventListener("pointerleave", back);
-      host.addEventListener("focusin", play);
-      host.addEventListener("focusout", back);
-      return () => {
-        host.removeEventListener("pointerenter", play);
-        host.removeEventListener("pointerleave", back);
-        host.removeEventListener("focusin", play);
-        host.removeEventListener("focusout", back);
-        host.style.overflow = overflow;
-        split.revert();
-      };
-    });
-    return () => mm.revert();
-  }, { dependencies: [children], revertOnUpdate: true });
-
-  // Keyed on the text: SplitText replaces the span's text node with its own
-  // markup, so a label that changes ("Send" to "Sending…") must be a new span
-  // for React to write into, not the node SplitText took away.
-  return (
-    <span key={children} ref={ref} className={cn("fh-roll", className)}>
-      {children}
-    </span>
   );
 }
 
@@ -321,11 +324,13 @@ export function CountUp({
   const format = (n: number) =>
     n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 
-  useGSAP(() => {
+  useGsapEffect(({ gsap }) => {
     const el = ref.current;
     if (!el || !value) return;
     // A figure the server painted on screen still counts: the number is the
-    // same at both ends, so there is nothing to flash, only to replay.
+    // same at both ends, so there is nothing to flash, only to replay. Until
+    // the count starts, the element holds the final figure the server wrote, so
+    // GSAP arriving late leaves nothing at zero.
     const mm = gsap.matchMedia();
     mm.add(MOTION_OK, () => {
       const counter = { n: 0 };
@@ -386,12 +391,15 @@ export function Animate({
   const ref = useRef<HTMLElement>(null);
   const byHydration = useMountedByHydration();
 
-  useGSAP(() => {
+  useGsapEffect((kit, late) => {
+    const { gsap } = kit;
     const scope = ref.current;
-    if (!scope || !mayEnter(scope, byHydration)) return;
+    // A chart already on screen when GSAP lands is left drawn, not emptied and
+    // grown back: the bars would sit at zero for the length of the replay.
+    if (!scope || !mayEnter(scope, byHydration) || !mayStart(scope, late)) return;
     const mm = gsap.matchMedia();
     mm.add(MOTION_OK, () => {
-      release(scope);
+      release(kit, scope);
       const q = <T extends Element>(selector: string) => Array.from(scope.querySelectorAll<T>(selector));
       const tl = gsap.timeline({ defaults: { ease: EASE }, paused: true });
       tl.from(scope, { autoAlpha: 0, y: 12, duration: 0.45, clearProps: "transform,opacity" });
@@ -438,38 +446,5 @@ export function Animate({
     >
       {children}
     </Component>
-  );
-}
-
-
-/**
- * A row of capsules that sit tilted and straighten as the row arrives, tied to
- * the scroll -- a third as much on a phone, where they would otherwise pile on
- * each other. Its own component rather than a selector in `PageMotion`,
- * because the row streams in behind a `<Suspense>`, and styling markup React
- * has not hydrated yet is a hydration mismatch.
- */
-export function TiltedRow({ className, children }: { className?: string; children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useGSAP(() => {
-    const row = ref.current;
-    if (!row) return;
-    const mm = gsap.matchMedia();
-    mm.add(MOTION_OK, () => {
-      const k = window.innerWidth < 768 ? 0.35 : 1;
-      gsap.fromTo(
-        Array.from(row.children),
-        { rotate: (i) => [-22, 16, -12, 20][i % 4] * k, y: (i) => [60, 110, 40, 90][i % 4] * k },
-        { rotate: 0, y: 0, ease: "none", scrollTrigger: { trigger: row, start: "top 92%", end: "center 60%", scrub: true } },
-      );
-    });
-    return () => mm.revert();
-  });
-
-  return (
-    <div ref={ref} className={className}>
-      {children}
-    </div>
   );
 }

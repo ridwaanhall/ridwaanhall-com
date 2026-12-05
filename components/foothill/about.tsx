@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type { Route } from "next";
 import { SiteImage } from "@/components/foothill/site-image";
 import Link from "next/link";
@@ -14,7 +14,7 @@ import { useLockedPage } from "@/lib/motion/use-locked-page";
 
 /* -------------------------------------------------------------- the skills */
 
-export type ProjectLink = { slug: string; title: string; kind: string; kindSlug: string; year: number | null; image: string | null; stack: string[] };
+type ProjectLink = { slug: string; title: string; kind: string; kindSlug: string; year: number | null; image: string | null; stack: string[] };
 
 /**
  * Every skill in its group, each with its own icon. A skill some projects
@@ -100,8 +100,8 @@ function SkillDrawer({ name, phone, projects, close }: { name: string | null; ph
     <AnimatePresence>
       {name && (
         <>
-          <motion.div key="skill-backdrop" className="backdrop" style={{ zIndex: 74 }} onClick={close} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
-          <motion.aside
+          <m.div key="skill-backdrop" className="backdrop" style={{ zIndex: 74 }} onClick={close} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+          <m.aside
             key="skill"
             className="drawer"
             role="dialog"
@@ -126,7 +126,7 @@ function SkillDrawer({ name, phone, projects, close }: { name: string | null; ph
             </div>
             <div className="drawer-b">
               {projects.map((project, i) => (
-                <motion.div
+                <m.div
                   key={project.slug}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -142,7 +142,7 @@ function SkillDrawer({ name, phone, projects, close }: { name: string | null; ph
                       {project.year && ` · ${project.year}`}
                     </span>
                   </Link>
-                </motion.div>
+                </m.div>
               ))}
             </div>
             <div className="drawer-f">
@@ -151,7 +151,7 @@ function SkillDrawer({ name, phone, projects, close }: { name: string | null; ph
                 See all {projects.length} in Work
               </Link>
             </div>
-          </motion.aside>
+          </m.aside>
         </>
       )}
     </AnimatePresence>

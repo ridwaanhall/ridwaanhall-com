@@ -61,7 +61,7 @@ export default async function ContactPage() {
           ]}
         />
         <div className="wrap gbwrap contact" style={{ paddingBottom: 80 }}>
-          <div className="contact-main">
+          <div className="contact-main panel">
             <ContactForm />
           </div>
           <div className="contact-side">

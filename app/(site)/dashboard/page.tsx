@@ -295,7 +295,7 @@ async function AiPanels() {
         sub="This week"
         summary={`This week: ${ai.prompts} prompts over ${ai.sessions} sessions; ${ai.tokens_in} tokens in and ${ai.tokens_out} out${ai.spend ? `; an estimated ${ai.spend}` : ""}.`}
       >
-        <div className="kpis">
+        <div className="kpis rows">
           <Kpi label="Prompts" value={ai.prompts} tip={ai.prompt_avg ? `About ${ai.prompt_avg} each` : undefined} />
           <Kpi label="Sessions" value={ai.sessions} />
           <Kpi label="Tokens in" value={ai.tokens_in} tip="Tokens sent to the model, cached context included" />
@@ -305,7 +305,6 @@ async function AiPanels() {
               <Kpi label="Reviewed" value={ai.review_percent} tip={ai.review_detail || "Share of suggestions read before they were accepted"} />
               <Kpi label="Followed up" value={ai.follow_up_percent} tip={ai.follow_up_detail || "Share of answers that needed a correction"} />
               <Kpi label="Spend" value={ai.spend} tip="Estimated from public per-token prices" />
-              <div />
             </>
           )}
         </div>
@@ -451,7 +450,7 @@ async function RhythmPanels() {
             </div>
           </div>
           <div style={{ display: "grid", gap: 20, alignContent: "start" }}>
-            <div>
+            <div className="ruled">
               <span className="meta">Busiest day</span>
               <p className="t2" style={{ fontFamily: "var(--fh-display)" }}>
                 {rhythm.busiest}
@@ -459,7 +458,7 @@ async function RhythmPanels() {
               <p className="meta">{rhythm.busiest_detail}</p>
             </div>
             {rhythm.most_ai && (
-              <div>
+              <div className="ruled">
                 <span className="meta">Most help from AI</span>
                 <p className="t2" style={{ fontFamily: "var(--fh-display)" }}>
                   {rhythm.most_ai}

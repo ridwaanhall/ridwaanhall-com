@@ -6,7 +6,7 @@ export default function Loading() {
     <PageSkeleton>
       <HeadSkeleton facts={3} />
       <div className="wrap gbwrap contact" style={{ paddingBottom: 72 }}>
-        <div className="contact-main" style={{ display: "grid", gap: 18 }}>
+        <div className="contact-main panel">
           <div className="contact-pair">
             <Bar h={48} r="var(--fh-r-m)" />
             <Bar h={48} r="var(--fh-r-m)" />

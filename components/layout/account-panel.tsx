@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { AccountMenu } from "@/components/foothill/account-menu";
 import { Icon } from "@/components/foothill/icons";
+import { Roll } from "@/components/foothill/roll";
 import { SignOutButton } from "@/components/sign-out-button";
 import { signOutHere } from "@/lib/actions/auth";
 import { getStaffUser } from "@/lib/auth/staff";
@@ -24,9 +25,7 @@ export async function AccountPanel() {
   if (!viewer) {
     return (
       <Link href="/sign-in" className="signin">
-        <span className="roll">
-          <span>Sign in</span>
-        </span>
+        <Roll>Sign in</Roll>
       </Link>
     );
   }

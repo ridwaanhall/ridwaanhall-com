@@ -4,12 +4,29 @@ import Link from "next/link";
 
 import { Icon } from "@/components/foothill/icons";
 import { usePalette } from "@/components/foothill/palette";
+import { PAGE_ICON } from "@/components/foothill/tab-bar";
+import { visibleNavItems } from "@/lib/nav";
 
 /*
  * The pages that say there is no page: an address that leads nowhere, a
  * project or post that is not out yet, and the site itself failing. Each says
  * what happened in plain words and offers the way on -- never a dead end.
  */
+
+/** The pages worth starting from, as ruled entries under the buttons. */
+function Ways() {
+  const items = visibleNavItems().filter((item) => ["/projects", "/blog", "/dashboard"].includes(item.href));
+  return (
+    <nav className="ways" aria-label="Elsewhere on the site">
+      {items.map((item) => (
+        <Link key={item.href} href={item.href}>
+          {item.label}
+          <Icon name={PAGE_ICON[item.href] ?? "file"} />
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 /** Search, from a page that has nothing else to offer. */
 function SearchButton() {
@@ -39,6 +56,7 @@ export function NotHere() {
         </Link>
         <SearchButton />
       </div>
+      <Ways />
     </section>
   );
 }
@@ -64,6 +82,7 @@ export function Unpublished({ kind }: { kind: "project" | "post" }) {
           Home
         </Link>
       </div>
+      <Ways />
     </section>
   );
 }
@@ -105,6 +124,7 @@ export function Broke({ digest }: { digest?: string }) {
           Tell me
         </Link>
       </div>
+      <Ways />
       <p className="mono mute" style={{ fontSize: 12 }}>
         {digest ? `Reference ${digest} · ` : ""}
         {when} GMT+7

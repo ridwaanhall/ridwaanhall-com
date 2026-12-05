@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useRef, useState, useTransition } from "react";
 
 import { Avatar } from "@/components/foothill/account-menu";
@@ -85,7 +85,7 @@ export function Comments({
       <div style={{ display: "grid", gap: 16, maxWidth: 760 }}>
         <AnimatePresence initial={false}>
           {section.comments.map((comment) => (
-            <motion.div
+            <m.div
               layout
               key={comment.id}
               initial={{ opacity: 0, y: 8 }}
@@ -101,7 +101,7 @@ export function Comments({
                   </div>
                 )}
               </Message>
-            </motion.div>
+            </m.div>
           ))}
         </AnimatePresence>
 

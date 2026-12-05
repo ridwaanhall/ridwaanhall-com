@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type { Route } from "next";
 import { useTheme } from "next-themes";
 import { usePathname, useRouter } from "next/navigation";
@@ -10,7 +10,7 @@ import { SPRING } from "@/components/foothill/controls";
 import { openCv } from "@/components/foothill/cv";
 import { Brand, Icon, type IconName } from "@/components/foothill/icons";
 import { copyMarkdown, openMarkdown } from "@/components/foothill/markdown";
-import { PAGE_ICON } from "@/components/foothill/navbar";
+import { PAGE_ICON } from "@/components/foothill/tab-bar";
 import type { AboutData } from "@/lib/data/about";
 import { useClosedWhenHidden } from "@/lib/motion/use-closed-when-hidden";
 import { useLockedPage } from "@/lib/motion/use-locked-page";
@@ -333,12 +333,12 @@ function Palette({ about, onClose, onHelp }: { about: AboutData; onClose: () => 
 
   return (
     <div id="search-modal" className="fh-site" role="dialog" aria-modal="true" aria-label="Search the site">
-      <motion.div className="backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
-      <motion.div
+      <m.div className="backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+      <m.div
         className="palette"
-        initial={{ opacity: 0, y: -12, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -8, scale: 0.98 }}
+        initial={{ opacity: 0, y: -12 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -8 }}
         transition={SPRING}
       >
         <label className="field">
@@ -371,7 +371,7 @@ function Palette({ about, onClose, onHelp }: { about: AboutData; onClose: () => 
             return (
               <Fragment key={`${row.group}:${row.id}`}>
                 {head && (
-                  <li className="grp mono mute" role="presentation">
+                  <li className="grp" role="presentation">
                     {head}
                   </li>
                 )}
@@ -389,10 +389,10 @@ function Palette({ about, onClose, onHelp }: { about: AboutData; onClose: () => 
                     onClick={(event) => event.preventDefault()}
                     tabIndex={-1}
                   >
-                    {index === active && <motion.span className="hl" layoutId="pal-hl" transition={{ type: "spring", stiffness: 600, damping: 40 }} />}
+                    {index === active && <m.span className="hl" layoutId="pal-hl" transition={{ type: "spring", stiffness: 600, damping: 40 }} />}
                     {row.brand ? <Brand name={row.brand} /> : <Icon name={row.icon ?? "right"} />}
                     <span className="t">{row.label}</span>
-                    <span className="mono mute">
+                    <span className={`mono mute hint${row.hint && /\s/.test(row.hint) ? " desc" : ""}`}>
                       {row.hint ?? ""}
                       {row.external && <Icon name="out" size={12} className="out-mark" />}
                     </span>
@@ -408,11 +408,11 @@ function Palette({ about, onClose, onHelp }: { about: AboutData; onClose: () => 
           )}
         </ul>
         <div className="foot-hint">
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
-            <kbd style={{ display: "inline-grid", placeItems: "center" }}>
+          <span>
+            <kbd>
               <Icon name="up" size={10} />
             </kbd>
-            <kbd style={{ display: "inline-grid", placeItems: "center" }}>
+            <kbd>
               <Icon name="down" size={10} />
             </kbd>
             to move
@@ -423,11 +423,8 @@ function Palette({ about, onClose, onHelp }: { about: AboutData; onClose: () => 
           <span>
             <kbd>Esc</kbd>to close
           </span>
-          <span style={{ marginLeft: "auto" }}>
-            <kbd>?</kbd>shortcuts
-          </span>
         </div>
-      </motion.div>
+      </m.div>
     </div>
   );
 }
@@ -449,8 +446,8 @@ function Shortcuts({ open, onClose }: { open: boolean; onClose: () => void }) {
     <AnimatePresence>
       {open && (
         <div className="fh-site" key="keys">
-          <motion.div className="backdrop" style={{ zIndex: 80 }} onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
-          <motion.div
+          <m.div className="backdrop" style={{ zIndex: 80 }} onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+          <m.div
             className="dialog"
             role="dialog"
             aria-modal="true"
@@ -480,7 +477,7 @@ function Shortcuts({ open, onClose }: { open: boolean; onClose: () => void }) {
                 </div>
               ))}
             </dl>
-          </motion.div>
+          </m.div>
         </div>
       )}
     </AnimatePresence>

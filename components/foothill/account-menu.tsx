@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -103,7 +103,7 @@ export function AccountMenu({
 
       <AnimatePresence key={epoch}>
         {open && (
-          <motion.div
+          <m.div
             key="menu"
             id={id}
             ref={panel}
@@ -122,7 +122,7 @@ export function AccountMenu({
               </span>
             </div>
             {children}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

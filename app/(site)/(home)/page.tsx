@@ -3,13 +3,13 @@ import { SiteImage } from "@/components/foothill/site-image";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { PostCard, ProjectCard } from "@/components/foothill/cards";
+import { PostRow, ProjectCard } from "@/components/foothill/cards";
 import { LocalClock } from "@/components/foothill/controls";
 import { FreshGuard } from "@/components/foothill/fresh-guard";
 import { Icon } from "@/components/foothill/icons";
 import { MAIN } from "@/components/foothill/layout";
 import { NoImage } from "@/components/foothill/noimg";
-import { CountUp, PageMotion, Reveal, TiltedRow } from "@/components/foothill/motion";
+import { CountUp, PageMotion, Reveal } from "@/components/foothill/motion";
 import { featuredProjects, inProgress, monthYearLabel, postView, projectView, type ProjectView } from "@/components/foothill/rows";
 import { SkillMarquee } from "@/components/foothill/skill-marquee";
 import { Button, Empty, Heading, Logo, ProjectStatus, TextLink } from "@/components/foothill/ui";
@@ -91,17 +91,17 @@ function Building({ projects }: { projects: ProjectView[] }) {
 
 type Counted = { value: number | null; label: string };
 
-/** The four capsules. A figure not yet known reads as a dash, never as zero. */
+/** The four figures, ruled into one row. A figure not yet known reads as a dash, never as zero. */
 function Caps({ figures }: { figures: Counted[] }) {
   return (
-    <TiltedRow className="caps">
+    <div className="kpis k4">
       {figures.map(({ value, label }) => (
-        <div key={label} className="cap">
+        <div key={label}>
           <b className={value == null ? "num mute" : "num"}>{value == null ? "–" : <CountUp value={value} />}</b>
-          <span>{label}</span>
+          <span className="meta">{label}</span>
         </div>
       ))}
-    </TiltedRow>
+    </div>
   );
 }
 
@@ -168,7 +168,7 @@ export default async function HomePage() {
                 Open to work{openToWork?.availability ? `, ${openToWork.availability.toLowerCase()}` : ""}
               </Link>
             )}
-            <h1 className="t1" data-fh-chars="" data-fh-hold="">
+            <h1 className="t1" data-fh-chars="">
               {about.name}
             </h1>
             <p className="role" data-fh-enter="" data-fh-hold="">
@@ -179,7 +179,7 @@ export default async function HomePage() {
                 {sentence(about.short_description)}
               </p>
             )}
-            <div className="acts" data-fh-enter="" data-fh-hold="">
+            <div className="acts" data-fh-enter="">
               <Button href="/projects" icon="grid">
                 See the work
               </Button>
@@ -228,10 +228,8 @@ export default async function HomePage() {
         <Building projects={views} />
 
         {about.short_bio && (
-          <section className="wrap sec" style={{ borderTop: 0 }}>
-            <p className="mono mute" style={{ marginBottom: 18 }}>
-              Right now
-            </p>
+          <section className="wrap sec">
+            <Heading title="Right now" />
             <p className="statement" data-fh-blur="">
               {about.short_bio}
             </p>
@@ -283,10 +281,10 @@ export default async function HomePage() {
             </TextLink>
           </Heading>
           {current.length ? (
-            <Reveal stagger className="pgrid three">
+            <Reveal stagger className="rows">
               {current.map((role) => (
                 <div key={role.id} className="now-role">
-                  <Logo src={role.logo} name={role.company} />
+                  <span className="mono mute">Since {monthYearLabel(role.period.start)}</span>
                   <div>
                     <h3 className="t3">{role.title}</h3>
                     <p className="meta">
@@ -294,7 +292,7 @@ export default async function HomePage() {
                       {role.location_type && ` · ${role.location_type}`}
                     </p>
                   </div>
-                  <span className="mono mute">Since {monthYearLabel(role.period.start)}</span>
+                  <Logo src={role.logo} name={role.company} />
                 </div>
               ))}
             </Reveal>
@@ -319,9 +317,9 @@ export default async function HomePage() {
             </TextLink>
           </Heading>
           {posts.length ? (
-            <Reveal stagger className="pgrid three">
+            <Reveal stagger className="rows">
               {posts.map((post) => (
-                <PostCard key={post.slug} post={post} />
+                <PostRow key={post.slug} post={post} note={post.summary} />
               ))}
             </Reveal>
           ) : (

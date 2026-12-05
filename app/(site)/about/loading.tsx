@@ -4,7 +4,7 @@ import { Bar, HeadSkeleton, PageSkeleton, RowSkeleton } from "@/components/footh
 export default function Loading() {
   return (
     <PageSkeleton>
-      <HeadSkeleton facts={5} />
+      <HeadSkeleton facts={5} ledger />
       <div className="wrap about" style={{ paddingBottom: 72 }}>
         <div className="toc" style={{ display: "grid", gap: 10, alignContent: "start", padding: "12px 0" }}>
           {Array.from({ length: 8 }, (_, i) => (

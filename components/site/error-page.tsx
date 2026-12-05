@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { Icon } from "@/components/foothill/icons";
+import { Roll } from "@/components/foothill/roll";
 
 /**
  * The page shown when there is no page and no site chrome to show it in: an
@@ -30,9 +31,7 @@ export function ErrorPage({
       <header className="nav">
         <div className="wrap nav-in">
           <Link className="brand" href="/">
-            <span className="roll">
-              <span>ridwaanhall</span>
-            </span>
+            <Roll>ridwaanhall</Roll>
           </Link>
         </div>
       </header>

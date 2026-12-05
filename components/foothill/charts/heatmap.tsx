@@ -1,9 +1,9 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useState } from "react";
 
-export type HeatCell = { level: number; tip: string };
+type HeatCell = { level: number; tip: string };
 
 /**
  * A year as 53 weeks of seven squares, the squares growing to fill the panel
@@ -62,7 +62,7 @@ export function Heatmap({
           <span>More</span>
         </div>
         <AnimatePresence mode="wait" initial={false}>
-          <motion.span
+          <m.span
             key={picked ?? "none"}
             className="mono mute readout"
             initial={{ opacity: 0, y: 4 }}
@@ -71,7 +71,7 @@ export function Heatmap({
             transition={{ duration: 0.18 }}
           >
             {picked ?? (quiet ? empty : "Point at or tap a day")}
-          </motion.span>
+          </m.span>
         </AnimatePresence>
       </div>
     </div>

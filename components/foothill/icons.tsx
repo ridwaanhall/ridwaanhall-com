@@ -26,7 +26,7 @@ const STROKES = {
   up: "M12 19V5M6 11l6-6 6 6",
   down: "M12 5v14M6 13l6 6 6-6",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4",
-  menu: "M4 8h16M4 16h16",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
   x: "M6 6l12 12M18 6 6 18",
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",
@@ -82,8 +82,6 @@ const STROKES = {
   reply: "M9.5 14.5 4.5 9.5l5-5M4.5 9.5h9.75A5.75 5.75 0 0 1 20 15.25V19.5",
   trash: "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5",
   download: "M12 4v11M7 10.5l5 5 5-5M5 19.5h14",
-  pulse: "M3.5 12h4l2-5 4 10 2-5h5",
-  shield: "M12 3.5 19 6v6c0 4.5-3 7.5-7 8.5-4-1-7-4-7-8.5V6Z",
   sliders: "M4 7h16M15 4.5v5M4 17h16M9 14.5v5",
 } as const;
 

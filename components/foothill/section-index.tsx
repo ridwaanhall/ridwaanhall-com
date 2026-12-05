@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { LayoutGroup, m, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
 import { SPRING } from "@/components/foothill/controls";
@@ -86,7 +86,7 @@ export function SectionIndex({
         <LayoutGroup id="toc">
           {sections.map(({ id, label: text, sub }) => (
             <a key={id} href={`#${id}`} className={current === id ? "on" : undefined} onClick={jump(id)}>
-              {current === id && <motion.span className="mark" layoutId="toc-mark" transition={SPRING} />}
+              {current === id && <m.span className="mark" layoutId="toc-mark" transition={SPRING} />}
               {text}
               {sub && <span className="toc-sub">{sub}</span>}
             </a>

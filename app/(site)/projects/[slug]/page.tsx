@@ -70,12 +70,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const facts: [string, React.ReactNode][] = [
     [
       "Status",
-      <span key="status">
-        <span className="fact-tags">
-          <ProjectStatus slug={project.status} label={project.status_label} description={project.status_description} />
-          {project.is_featured && <Tag>Featured</Tag>}
-        </span>
-        {project.status_description && <span className="why">{project.status_description}</span>}
+      <span key="status" className="fact-tags">
+        <ProjectStatus slug={project.status} label={project.status_label} description={project.status_description} />
+        {project.is_featured && <Tag>Featured</Tag>}
       </span>,
     ],
     ["Kind", view.kind],
@@ -102,7 +99,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             <MarkdownChips path={`/projects/${project.slug}`} />
           </div>
           <div data-fh-enter="">
-            <Facts rows={facts} />
+            <Facts rows={facts} ledger />
+            {project.status_description && (
+              <p className="status-note" style={{ margin: "12px 0 0" }}>
+                {project.status_description}
+              </p>
+            )}
           </div>
         </section>
 
@@ -118,8 +120,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               <Heading title="About it" />
               <RichText html={project.description_html} className="article" />
             </div>
+            {(project.tech_stack.length > 0 || linked) && (
             <aside className="side-card">
-              <Facts rows={facts} />
               {project.tech_stack.length > 0 && (
                 <div>
                   <span className="meta">Built with</span>
@@ -145,13 +147,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 </div>
               )}
             </aside>
+            )}
           </div>
         </section>
 
         {project.features.length > 0 && (
           <section className="wrap sec">
             <Heading title="What it does" count={project.features.length} />
-            <Reveal stagger className="pgrid three">
+            <Reveal stagger className="rows">
               {project.features.map((feature, i) => (
                 <div key={feature.title} className="feature">
                   <span className="mono mute">{String(i + 1).padStart(2, "0")}</span>
@@ -217,7 +220,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 {`All ${views.length}`}
               </TextLink>
             </Heading>
-            <Reveal stagger className="pgrid three">
+            <Reveal stagger className={more.length === 3 ? "pgrid trio" : "pgrid"}>
               {more.map((entry) => (
                 <ProjectCard key={entry.slug} project={entry} />
               ))}

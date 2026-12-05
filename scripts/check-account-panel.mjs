@@ -177,14 +177,14 @@ const expanded = (page) => page.locator(SHOWN(TRIGGER)).first().getAttribute("ar
     `${signedOutLink.width}px wide, ${signedOutLink.slack}px of it not text; ${signedOutLink.shape}`,
   );
 
-  // The menu's copy, at a width where the bar no longer carries it.
+  // The More sheet's copy, at a width where the bar no longer carries it.
   await page.setViewportSize({ width: 375, height: 800 });
   await page.reload({ waitUntil: "load" });
   // Nothing to wait *for* here -- the assertion is that neither copy shows --
   // so wait for the panel to have streamed in at all before measuring.
   await page.waitForSelector(SIGN_IN, { state: "attached", timeout: 20000 });
   const shut = await visible(page, SIGN_IN);
-  await page.click("button[aria-label='Open menu']");
+  await page.click("button[aria-controls='fh-more']");
   await page.waitForTimeout(600);
   const open = await visible(page, SIGN_IN);
   check(

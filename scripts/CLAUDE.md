@@ -22,7 +22,7 @@ npx tsx scripts/check-baseline-schema.mjs              # 0000_init.sql builds ex
 npx tsx scripts/check-app-schema.mjs                   # the generated mapping matches `app`
 node scripts/gen-app-schema.mjs                        # regenerate it after any DDL
 npx tsx scripts/check-rls.mjs                          # RLS on every table
-node scripts/check-breakpoints.mjs                     # one visible theme toggle
+node scripts/check-breakpoints.mjs                     # one visible theme toggle; nothing fixed/sticky over the phone tab bar
 node scripts/check-notifications.mjs                   # toasts outside the transform
 node scripts/check-ui-state.mjs                        # palette + Turnstile theme
 node scripts/check-skeleton-scope.mjs                  # one skeleton, one page

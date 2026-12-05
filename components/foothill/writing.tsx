@@ -1,11 +1,10 @@
 "use client";
 
-import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import Link from "next/link";
+import { AnimatePresence, LayoutGroup, m } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
-import { PostCard } from "@/components/foothill/cards";
+import { PostCard, PostRow } from "@/components/foothill/cards";
 import { Chips, Seg } from "@/components/foothill/controls";
 import { FilterBar, FilterGroup, type ActiveFilter } from "@/components/foothill/filter-bar";
 import { Icon } from "@/components/foothill/icons";
@@ -81,6 +80,8 @@ export function WritingIndex({
     const counts = new Map<string, number>();
     const labels = new Map<string, string>();
     posts.forEach((post) => {
+      // An uncategorised post counts under All; a "" chip would share All's key.
+      if (!post.categorySlug) return;
       counts.set(post.categorySlug, (counts.get(post.categorySlug) ?? 0) + 1);
       labels.set(post.categorySlug, post.category);
     });
@@ -108,14 +109,14 @@ export function WritingIndex({
     if (filters.view === "rows" && byDate && year !== lastYear) {
       lastYear = year;
       items.push(
-        <motion.div layout key={`y${year}`} className="yr mono mute" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <m.div layout key={`y${year}`} className="yr mono mute" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           {year ?? "Undated"}
-        </motion.div>,
+        </m.div>,
       );
     }
     items.push(
       filters.view === "grid" ? (
-        <motion.div
+        <m.div
           layout
           key={post.slug}
           initial={{ opacity: 0, scale: 0.97 }}
@@ -124,20 +125,11 @@ export function WritingIndex({
           transition={{ duration: 0.3 }}
         >
           <PostCard post={post} />
-        </motion.div>
+        </m.div>
       ) : (
-        <motion.div layout key={post.slug} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-          <Link className="wrow" href={`/blog/${post.slug}`}>
-            <span className="mono mute">{post.date}</span>
-            <span>
-              <span className="t">{post.title}</span>
-              <span className="meta" style={{ display: "block", marginTop: 4 }}>
-                {post.category} · {post.views.toLocaleString("en-US")} views
-              </span>
-            </span>
-            <span className="meta r">{post.minutes} min read</span>
-          </Link>
-        </motion.div>
+        <m.div layout key={post.slug} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+          <PostRow post={post} note={`${post.category} · ${post.views.toLocaleString("en-US")} views`} />
+        </m.div>
       ),
     );
   }
@@ -198,11 +190,11 @@ export function WritingIndex({
         </FilterGroup>
       </FilterBar>
       <LayoutGroup>
-        <motion.div layout className={filters.view === "grid" ? "pgrid three" : "rows"}>
+        <m.div layout className={filters.view === "grid" ? "pgrid three" : "rows"}>
           <AnimatePresence mode="popLayout" initial={false}>
             {items}
           </AnimatePresence>
-        </motion.div>
+        </m.div>
       </LayoutGroup>
       {!rows.length && (
         <div style={{ marginTop: 16 }}>

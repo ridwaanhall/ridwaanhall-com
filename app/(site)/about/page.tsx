@@ -156,6 +156,7 @@ export default async function AboutPage() {
           title={`Hi, I’m ${about.first_name || about.name}.`}
           lead={about.long_description}
           markdown="/about"
+          ledger
           facts={[
             ["Roles held", experiences.length],
             ["Skills", skillCount],

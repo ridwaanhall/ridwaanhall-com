@@ -71,12 +71,32 @@ above the About heading.
   never grow, turn or move on hover; they take the ink colour with their label.
 - **Two motion libraries, divided by what they do.** Framer Motion owns what
   responds to a press or a state: the sliding pills (`layoutId`), disclosures,
-  dialogs, the palette, toasts, the CV and Markdown viewers, the drawer. GSAP
+  dialogs, the palette, toasts, the CV and Markdown viewers, the drawer, and the
+  phone's `TabBar` with its More sheet (`tab-bar.tsx`; there is no hamburger,
+  the four tabs and the sheet are the whole of phone navigation). GSAP
   owns what follows the scroll or splits text: `PageMotion` (once per page,
   running `data-fh-split`, `-chars`, `-enter`, `-blur` and section titles),
   `Reveal`, `Animate` for charts (`data-fh-bar`, `-col`, `-draw`, `-sweep`,
-  `-fade`), `CountUp`, `TiltedRow`, and the skills marquee. `MotionConfig
+  `-fade`), `CountUp` and the skills marquee. `MotionConfig
   reducedMotion="user"` in the shell and `MOTION_OK` in GSAP gate both.
+- **Neither library is in the page's own script.** Every Framer element is `m.*`,
+  never `motion.*`: `LazyMotion strict` in `site-shell.tsx` loads the `domMax`
+  features (`lib/motion/features.ts`) as a chunk of their own -- `domMax`, not
+  `domAnimation`, because `layoutId`, `layout` and `LayoutGroup` need the layout
+  set -- and `strict` throws on a `motion.*` left behind, which `tsc` will not.
+  GSAP is `loadGsap()` in `lib/motion/gsap.ts`: one cached dynamic import of the
+  core, ScrollTrigger and SplitText, registered once; nothing imports `gsap`
+  statically, and `@gsap/react` is not used. A component runs its setup through
+  `useGsapEffect` (`lib/motion/use-gsap.ts`), a `gsap.context` reverted on
+  unmount and guarded against unmounting before the import lands; with GSAP
+  already loaded, as after any client navigation, it runs before paint. The
+  first page of a document gets it **late**, after the server's markup has
+  painted, so a setup takes `late` and never hides what is on screen: a held
+  element the CSS fallback has not yet revealed may still enter, one it has is
+  skipped rather than replayed, and anything else enters only while wholly below
+  the fold (`mayStart` in `motion.tsx`). The marquee imports on its first
+  `whileSeen`; `GiantWord` fits without GSAP and refreshes ScrollTrigger once it
+  has landed. A reader who asked for less motion loads none of it.
 - **Never animate server-painted markup into a `<Suspense>` boundary.** A
   page-wide script runs before that boundary hydrates, and styling markup React
   has not claimed is a hydration mismatch. Anything that streams carries
@@ -89,7 +109,15 @@ above the About heading.
   `onSeen` in `motion.tsx` is the one trigger every reveal uses: a ScrollTrigger
   works out its start against the scroll offset of the moment it is created, and
   on a client navigation that is still the previous page's. ScrollTrigger stays
-  for what scrubs.
+  for what scrubs. `whileSeen` is the same observer toggling both ways, for what
+  should only run while on screen (the skills marquee plays and pauses with it).
+- **Hover rolls are CSS, and only on a link's direct child.** `Roll`
+  (`roll.tsx`) draws the copy from `data-t` with `::after`, so there is nothing
+  to split or measure; the rule reads `a > .roll`, so a `Roll` nested deeper
+  does not move.
+- **One frosted layer per viewport.** The desktop nav is the blurred bar; under
+  768px it is solid, because a blur behind the tab bar and the nav at once is
+  two backdrop filters repainting on every scroll frame for nothing visible.
 - **A constant exported from a `"use client"` module is not that constant.**
   `DEFAULT_FILTERS.sort` read from a server page was `undefined`, and the first
   filter change wrote `?sort=undefined`; `CV_FILE` is the same trap. Shared

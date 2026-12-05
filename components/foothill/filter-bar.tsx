@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useId, useRef, useState } from "react";
 
 import { EASE, SPRING } from "@/components/foothill/controls";
@@ -72,9 +72,9 @@ export function FilterBar({
               {active.length}
             </span>
           )}
-          <motion.span className="car" animate={{ rotate: open ? 180 : 0 }} transition={SPRING} aria-hidden="true">
+          <m.span className="car" animate={{ rotate: open ? 180 : 0 }} transition={SPRING} aria-hidden="true">
             <Icon name="chev" size={13} />
-          </motion.span>
+          </m.span>
         </button>
         {sort && (
           <span className="fb-sort">
@@ -89,7 +89,7 @@ export function FilterBar({
         <div className="fsum" role="group" aria-label="Applied filters">
           <AnimatePresence initial={false}>
             {active.map((filter) => (
-              <motion.button
+              <m.button
                 key={filter.key}
                 type="button"
                 className="chip rm"
@@ -102,7 +102,7 @@ export function FilterBar({
               >
                 <span>{filter.label}</span>
                 <Icon name="x" size={12} />
-              </motion.button>
+              </m.button>
             ))}
           </AnimatePresence>
           <button type="button" className="fclear" onClick={onClear}>
@@ -113,7 +113,7 @@ export function FilterBar({
 
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div
+          <m.div
             id={panelId}
             key="panel"
             className="fpanel"
@@ -131,7 +131,7 @@ export function FilterBar({
             }}
           >
             <div className="fpanel-in">{children}</div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </>

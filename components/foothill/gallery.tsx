@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { SiteImage } from "@/components/foothill/site-image";
 import { useState } from "react";
 
@@ -26,7 +26,7 @@ export function Gallery({ images, alts = [], title }: { images: string[]; alts?:
     <div>
       <div className="thumb" style={{ aspectRatio: "16 / 9" }}>
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div
+          <m.div
             key={current}
             style={{ position: "absolute", inset: 0 }}
             initial={{ opacity: 0, scale: 1.02 }}
@@ -35,7 +35,7 @@ export function Gallery({ images, alts = [], title }: { images: string[]; alts?:
             transition={{ duration: 0.4 }}
           >
             <SiteImage src={images[current]} alt={altFor(current)} fill sizes="(min-width: 1200px) 1104px, 100vw" priority={current === 0} />
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </div>
       {count > 1 && (
@@ -52,7 +52,7 @@ export function Gallery({ images, alts = [], title }: { images: string[]; alts?:
               <div className="thumb" style={{ borderColor: i === current ? "var(--fh-ink)" : undefined }}>
                 <SiteImage src={src} alt="" fill sizes="180px" />
               </div>
-              {i === current && <motion.span className="gal-mark" layoutId="gal" />}
+              {i === current && <m.span className="gal-mark" layoutId="gal" />}
             </button>
           ))}
         </div>

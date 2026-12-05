@@ -107,6 +107,13 @@ export type FormField = {
    * empty slug the moment the form is posted with JavaScript unavailable.
    */
   slugFrom?: string;
+  /**
+   * Keep this field's values out of the change history, recording only that
+   * it changed. Email fields, credential-like names and every field on the
+   * Users screen are redacted already -- see `isRedacted` in
+   * `lib/admin/change-log.ts`; this is the opt-in for anything else personal.
+   */
+  logRedact?: boolean;
 };
 
 /**

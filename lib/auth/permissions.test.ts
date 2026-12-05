@@ -24,15 +24,19 @@ import {
  * were typed the same way and nothing else -- which is how `project-status`
  * came to key its labels and its colours on underscores while the column held
  * hyphens, with a green test suite the whole time. So the keys here come from
- * `ADMIN_ENTRIES`, and the one that must not be grantable is asserted by its
- * own flag rather than by name.
+ * `ADMIN_ENTRIES`, and the one that must not be grantable is found by its key
+ * and its flag asserted, rather than taken as the first flagged entry.
  */
 
 /** A key that certainly exists, taken from the registry rather than written. */
 const ANY_KEY = ADMIN_ENTRIES.find((entry) => !entry.superuserOnly)!.key;
 
-/** The screen that hands out grants, found by its flag. */
-const SUPERUSER_ONLY = ADMIN_ENTRIES.find((entry) => entry.superuserOnly)!;
+/**
+ * The screen that hands out grants, found by its key -- not as "the first
+ * superuserOnly entry", which stopped meaning Access once the change history
+ * became superuser-only too. Its flag is asserted below instead.
+ */
+const SUPERUSER_ONLY = ADMIN_ENTRIES.find((entry) => entry.key === "access")!;
 
 const ALL: Grant = { view: true, add: true, change: true, delete: true };
 
@@ -49,6 +53,11 @@ function actor(overrides: Partial<AdminActor> = {}): AdminActor {
 }
 
 describe("can", () => {
+  it("finds the access screen, and it is superuser-only", () => {
+    assert.ok(SUPERUSER_ONLY, "no registry entry keyed access");
+    assert.equal(SUPERUSER_ONLY.superuserOnly, true);
+  });
+
   it("answers yes for a superuser on every screen and every action", () => {
     const su = actor({ isSuperuser: true });
     for (const entry of ADMIN_ENTRIES) {
@@ -227,16 +236,51 @@ describe("hasAnyAccess", () => {
 describe("grantableEntries", () => {
   it("drops exactly the superuser-only screens", () => {
     const grantable = grantableEntries(ADMIN_ENTRIES);
-    assert.equal(grantable.length, ADMIN_ENTRIES.length - 1);
+    const superuserOnly = ADMIN_ENTRIES.filter((entry) => entry.superuserOnly);
+    assert.equal(grantable.length, ADMIN_ENTRIES.length - superuserOnly.length);
     assert.ok(!grantable.some((entry) => entry.superuserOnly));
   });
 
   /*
-   * One, and it must stay one: a second superuser-only screen would be a second
-   * thing no grant can reach, which is a decision worth making deliberately
-   * rather than discovering.
+   * Named, and the list is a decision rather than a discovery: a new
+   * superuser-only screen is another thing no grant can reach, so adding one
+   * means editing this line on purpose. `access` hands out grants; `history`
+   * names who changed what on every screen, including ones a staff account
+   * cannot open.
    */
-  it("leaves out one screen, and only one", () => {
-    assert.equal(ADMIN_ENTRIES.filter((entry) => entry.superuserOnly).length, 1);
+  it("leaves out the access screen and the change history, and nothing else", () => {
+    assert.deepEqual(
+      ADMIN_ENTRIES.filter((entry) => entry.superuserOnly).map((entry) => entry.key).sort(),
+      ["access", "history"],
+    );
+  });
+});
+
+describe("a readOnly screen", () => {
+  const readOnly = ADMIN_ENTRIES.filter((entry) => entry.readOnly);
+  const model = { canCreate: true as const, canDelete: true as const };
+
+  it("exists, so the rule below is not vacuous", () => {
+    assert.ok(readOnly.length > 0);
+  });
+
+  it("refuses add, change and delete to everybody, superuser included", () => {
+    const su = actor({ isSuperuser: true });
+    for (const entry of readOnly) {
+      const granted = actor({ grants: { [entry.key]: ALL } });
+      for (const action of ["add", "change", "delete"] as const) {
+        assert.equal(permits(su, entry.key, action, model), false, `superuser ${entry.key}.${action}`);
+        assert.equal(permits(granted, entry.key, action, model), false, `staff ${entry.key}.${action}`);
+      }
+    }
+  });
+
+  it("still lets a superuser view it, and staff not even with a grant", () => {
+    for (const entry of readOnly) {
+      assert.equal(permits(actor({ isSuperuser: true }), entry.key, "view", null), true);
+      if (entry.superuserOnly) {
+        assert.equal(permits(actor({ grants: { [entry.key]: ALL } }), entry.key, "view", null), false);
+      }
+    }
   });
 });

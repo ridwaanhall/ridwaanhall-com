@@ -208,6 +208,65 @@ importing the database — `lib/admin/models/` is imported by the check harnesse
 and a descriptor that opened a connection would do so every time one of them
 read a form's shape.
 
+## Every admin write leaves a row in the change history
+
+`app.admin_change` holds one row per save, delete and access change, **kept
+forever**, and `/admin/history` lists them newest first. That screen is
+`superuserOnly` (it names who changed what on screens a staff account cannot
+open, so it is never grantable) and `readOnly`, a registry flag that makes
+`permits` refuse add, change and delete on it to everybody, superuser
+included. It is `custom` like Access: a list descriptor
+(`lib/admin/models/history.ts`) and a detail page under `app/admin/history/`
+that draws one row's `changes` as a before/after table.
+
+**The row is written inside the transaction of the write it describes**, via
+`recordChange` (`lib/admin/change-log-write.ts`) on `tx`. A save that rolls
+back logs nothing, and a log insert that fails fails the save; that is
+deliberate. `saveRecord` logs `add`, and `change` only when the diff is not
+empty. `deleteWithChildren` logs `delete` under the parent's lock. `saveAccess`
+logs `access` against the account, unless nothing moved. The actor is named by
+display name or username, never by email.
+
+What goes in `changes` is decided in one pure module, `lib/admin/change-log.ts`,
+over the form's declared fields only:
+
+- **Redacted to a bare "(changed)"**: any field of kind `email`, any whose name
+  reads as a credential, any marked `logRedact: true` on its descriptor (a
+  comment's body and a guestbook message: readers' own words are not kept
+  forever), any with a `display` (it loads a person's username), on every
+  action including create, and every field on a model in `REDACTED_MODELS`
+  (the Users screen, which is other people's addresses and identities).
+- **Text over 200 characters** is stored as its length and sha256, never as the
+  text.
+- **Images** are stored as their storage key, never a URL. A many-to-many is
+  stored as a sorted set. An inline is stored as counts (added, removed,
+  changed, reordered), never its rows.
+- A delete keeps the record's label and slug only, and nothing at all for the
+  models in `NO_DELETE_SNAPSHOT` (users, comments, guestbook messages, public
+  access), whose labels are a person or a reader's words.
+- Harnesses remove the rows their own `zz-` records produced; see
+  `scripts/CLAUDE.md`.
+
+**Public-site moderation is logged too**, by the actions in
+`lib/actions/guestbook.ts` and `lib/actions/comments.ts` through the
+transaction bodies in `lib/actions/moderation.ts` (not `"use server"`: its
+exports check nobody, so they must not be endpoints). Pinning or unpinning a
+message logs `change` with `{ isPinned: [before, after] }` against
+`chat-message`; deleting a message logs one `delete` with `{}` however many
+replies went with it; deleting a comment logs `delete` with `{}` against
+`comment`. **Only moderation**: `isModeration` in `change-log.ts` asks the
+action's own capability check twice, the second time with the capability
+withdrawn, so a reader (or a moderator) deleting their own comment is not
+logged and leaves no row naming them. Pinning and deleting a message are
+never an author's right, so every one is logged. The actor is the reader's
+`UserProfile`; `recordChange` takes only the id and names it needs.
+`scripts/check-moderation-log.mjs` proves all of it.
+
+Not logged: image description edits that change nothing else, the grant seed
+`afterSave` writes for a new staff account (outside the transaction), a
+reader deleting their own comment, and backup restore in `lib/actions/` (not
+an admin transaction; a restore replaces this table too).
+
 ## A grant is not a cascade
 
 A superuser answers yes to every question *this application* asks. A foreign key
@@ -325,6 +384,57 @@ should write twice.
   and dispatches the action itself so nothing is reset. `form-reset.test.ts`
   fails on one that does not; `check-form-reset.mjs` proves the mechanism
   offline, and `check-admin-noop-save.mjs` now presses Save twice.
+- **Controls seed their state from props once, so a record that changes
+  elsewhere must remount them.** Next keeps visited routes alive, so going back
+  to a record edited in another tab re-renders with fresh props and stale state,
+  and the next Save writes the old values back. `RecordFields`
+  (`components/admin/record-fields.tsx`) holds everything in the form that
+  renders data and `RecordForm` keys it on `recordVersion(values, inlineRows)`
+  (`lib/admin/record-version.ts`, stable key order). **Never key the `<form>`
+  itself**: the action result and the revalidated props land in the same
+  commit, so remounting the form drops the "Saved." toast. A failed save
+  revalidates nothing, so typed input survives it. `AccessMatrix` adopts new
+  props the way `InlineEditor` does, by comparing a signature during render.
+  `check-form-reset.mjs` mounts the real `RecordFields` and proves it, with an
+  unkeyed control to show the harness can see the stale value.
+- **Leaving a form with unsaved edits asks first, and "unsaved" is computed at
+  the moment of leaving.** `useUnsavedGuard` (`components/admin/use-unsaved-guard.ts`,
+  used by `RecordForm` and `AccessMatrix`) compares `formSnapshot(new FormData(form))`
+  (`lib/admin/form-snapshot.ts`) with a baseline taken in an effect keyed on the
+  form's data version, so a save that changed data re-baselines when the fields
+  remount and a failed one stays dirty. It is never tracked from events: the drawn
+  controls set their native inputs from React state and fire no `input` event.
+  It intercepts reload, close and external URLs (`beforeunload`) and in-app anchor
+  clicks (a capture-phase listener plus `useConfirm`); it is off while a save or
+  delete is in flight, and **the back and forward buttons are not intercepted** --
+  the App Router has no reliable API for it. `check-form-reset.mjs` proves it
+  offline, including a drawn select and `beforeunload`.
+- **A save from a stale form is refused, not merged.** `RecordForm` posts
+  `recordVersion(values, inlineRows)` as a hidden `__version` (outside the
+  keyed fields, server-rendered so a pre-hydration post carries it), and
+  `saveRecord` on an update first locks the row `for update` inside its
+  transaction, then recomputes the version with the record screen's own loaders
+  (`loadStoredRecord`, which passes an executor down to `loadFormValues`,
+  `loadInlineRows` and the media lookups) run on `tx`, so the read happens under
+  the lock rather than racing the write. A mismatch rolls back and answers
+  "This record changed since you opened it..." with no row data; a post with
+  no version is refused the same way, because only a hand-made one lacks it. The
+  access matrix does the same over `accessVersion(isSuperuser, grants)`,
+  computed by the page and rechecked by `saveAccess` under a lock on the
+  account row, which is what stops a second owner's stale tab re-granting a
+  removed grant. An unlocked pre-check against the already-loaded stored record
+  refuses a stale form before any upload or link fetch; the locked one decides.
+  A rolled-back save hands the keys it uploaded to `deleteUnreferenced`, and
+  `deleteWithChildren` locks the parent before its children, the same order a
+  save takes. The no-op check still runs outside the transaction.
+  `lib/admin/record-version.ts` holds the pure halves and its tests.
+- **Ctrl+S or Cmd+S saves through `requestSubmit()`, never by calling the
+  action.** `useSaveShortcut` (`components/admin/use-save-shortcut.ts`, used by
+  `RecordForm` and `AccessMatrix`) takes the Save button's path, so the
+  browser's `required` check, `useActionSubmit` and the hidden version all
+  come along. It stands down while a modal is open, while a save is in flight,
+  and when focus is in another form or outside the admin's main area.
+  `check-form-reset.mjs` proves it posts what a click posts, once.
 - **The datetime control is Jakarta time on both sides**, drawn by
   `toAdminLocalInput` and read back by `fromAdminLocalInput`. "Local" meant the
   server's zone while rendering and parsing and the reader's while hydrating,

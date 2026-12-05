@@ -20,17 +20,22 @@ import {
 } from "@/lib/admin/form";
 import { inlineImageKeys, prepareInlines, writeInlines, type PreparedInlines } from "@/lib/admin/inlines";
 import { keepStoredTime } from "@/lib/admin/same-value";
-import { changesNothing, loadStoredRecord } from "@/lib/admin/unchanged";
+import { changesNothing, loadStoredRecord, type StoredRecord } from "@/lib/admin/unchanged";
+import { deleteSnapshot, diffForLog } from "@/lib/admin/change-log";
+import { recordChange } from "@/lib/admin/change-log-write";
+import { loadFormValues } from "@/lib/admin/record";
+import { isCurrentVersion, postedVersion, recordVersion, STALE_RECORD } from "@/lib/admin/record-version";
 import { formModelFor } from "@/lib/admin/models";
 import { blockedDeleteMessage } from "@/lib/admin/blockers";
 import { seedDefaultGrants } from "@/lib/auth/grants";
 import { adminPath, ADMIN_ENTRIES_BY_KEY } from "@/lib/admin/registry";
-import { permits } from "@/lib/auth/permissions";
+import { permits, type AdminActor } from "@/lib/auth/permissions";
 import { getStaffUser } from "@/lib/auth/staff";
 import { expire } from "@/lib/data/expire";
 import { MODEL_TAGS } from "@/lib/data/tags";
 import { db, type Executor } from "@/lib/db/client";
 import { applyImageFields, imageFields } from "@/lib/admin/images";
+import { imageKeysIn } from "@/lib/admin/image-source";
 import { keyForMediaId, mediaIdForKey, setImageAlts } from "@/lib/admin/media";
 import { deleteUnreferenced } from "@/lib/storage/cleanup";
 import { REMOTE_FETCH_BUDGET_MS } from "@/lib/storage/fetch-image";
@@ -63,6 +68,16 @@ import { isUuid } from "@/lib/utils/uuid";
 export type SaveResult =
   | { ok: true; notice: string }
   | { ok: false; error: string; fieldErrors?: Record<string, string> };
+
+/**
+ * Thrown inside the save's transaction when the locked row no longer matches
+ * the version the form was drawn from, so the transaction rolls back before it
+ * writes anything; caught outside it and turned into `STALE_RECORD`.
+ */
+class StaleRecordError extends Error {}
+
+/** Thrown inside the transaction when the row it went to lock is gone. */
+class MissingRecordError extends Error {}
 
 /** Postgres unique-violation, so a clash reads as a message and not a 500. */
 const UNIQUE_VIOLATION = "23505";
@@ -186,6 +201,24 @@ function toColumns(
   return row;
 }
 
+/**
+ * The storage keys this save put into image fields -- the record's own and its
+ * inline rows' -- which is what is left behind if the write then rolls back.
+ */
+function uploadedThisSave(
+  model: AdminFormModel,
+  id: string | null,
+  recordImages: FormValues,
+  prepared: PreparedInlines | null,
+): string[] {
+  const keys = imageKeysIn(recordImages, imageFields(formFieldsFor(model, id)).map((field) => field.name));
+  for (const { inline, rows } of prepared?.work ?? []) {
+    const names = imageFields(inline.fields).map((field) => field.name);
+    for (const row of rows) keys.push(...imageKeysIn(row.values, names));
+  }
+  return keys;
+}
+
 /** What the record currently stores for each image field. */
 async function currentImages(
   model: AdminFormModel,
@@ -256,6 +289,31 @@ export async function saveRecord(
     return { ok: false, error: "That record no longer exists." };
   }
 
+  /*
+   * The version the form was drawn from, posted as a hidden input. Only an
+   * update has one to compare; a missing one is refused before anything is
+   * fetched or uploaded -- see `isCurrentVersion` for why that is not "no check".
+   */
+  const drawnFrom = id !== null ? postedVersion(data) : null;
+  if (id !== null && drawnFrom === null) return { ok: false, error: STALE_RECORD };
+
+  /*
+   * The record as stored, loaded once, through the loaders the form was drawn
+   * from. It serves three things below: the no-op check, the seconds a
+   * datetime keeps, and -- first -- a cheap stale check *before* any image is
+   * uploaded or any link fetched, so a form that is already out of date costs
+   * no orphaned files and none of the fetch budget. It is only a pre-check: it
+   * reads without a lock, so the comparison that decides is the one repeated
+   * under the row lock inside the transaction.
+   */
+  const stored = id !== null ? await loadStoredRecord(model, id) : null;
+  if (id !== null) {
+    if (!stored) return { ok: false, error: "That record no longer exists." };
+    if (!isCurrentVersion(drawnFrom, recordVersion(stored.values, stored.inlines))) {
+      return { ok: false, error: STALE_RECORD };
+    }
+  }
+
   const parsed = parseFormValues(model, data, id);
   if (!parsed.ok) {
     return { ok: false, error: "Some fields need attention.", fieldErrors: parsed.errors };
@@ -312,7 +370,6 @@ export async function saveRecord(
    * `lib/admin/unchanged.ts`. An image that was uploaded, linked or cleared is
    * a change by definition, so that case is never asked.
    */
-  const stored = id !== null && isUuid(id) ? await loadStoredRecord(model, id) : null;
   if (stored && id !== null) {
     for (const field of formFieldsFor(model, id)) {
       if (field.kind !== "datetime" || !(field.name in values)) continue;
@@ -399,6 +456,37 @@ export async function saveRecord(
   try {
     await db.transaction(async (tx) => {
       /*
+       * **An update first locks its row and asks whether the form is stale.**
+       *
+       * Two people -- or one person with two tabs -- can open the same record;
+       * whoever saves second would otherwise write back every value they were
+       * shown, silently undoing the first save. So the row is locked `for
+       * update` before anything else in this transaction, and the version is
+       * recomputed from what is stored *now*, through `tx` and so under that
+       * lock, with the very loaders the record screen drew the form from. Read
+       * through `db` instead, a save landing between the read and the write
+       * would slip past the check it is meant to be caught by.
+       *
+       * The refusal is a sentence with no row data in it, and nothing remounts:
+       * a refused save revalidates nothing, so the typed values stay put.
+       */
+      let before: StoredRecord | null = null;
+      if (id !== null) {
+        const [locked] = await tx
+          .select({ id: model.pk })
+          .from(model.from)
+          .where(eq(model.pk, id))
+          .for("update");
+        if (!locked) throw new MissingRecordError();
+        const current = await loadStoredRecord(model, id, tx);
+        if (!current) throw new MissingRecordError();
+        if (!isCurrentVersion(drawnFrom, recordVersion(current.values, current.inlines))) {
+          throw new StaleRecordError();
+        }
+        before = current;
+      }
+
+      /*
        * An image field's value is a storage key coming out of the upload
        * control and an asset id going into the column. Converting here, once,
        * keeps both halves unaware of the other.
@@ -459,8 +547,40 @@ export async function saveRecord(
        * silently update nothing.
        */
       await setImageAlts(alts, tx);
+
+      /*
+       * The change history, last and on the same transaction: a save that
+       * rolls back logs nothing, and a log row that cannot be written fails
+       * the save. The record is read back through the loaders the form is
+       * drawn from, so the diff compares like with like -- storage keys for
+       * images, sorted ids for a many-to-many. An update whose diff is empty
+       * (only an image description moved, say) is not logged.
+       */
+      const after = await loadStoredRecord(model, parentId, tx);
+      if (after) {
+        const changes = diffForLog(model, before, after);
+        if (id === null || Object.keys(changes).length > 0) {
+          await recordChange(tx, actor, {
+            modelKey: model.key,
+            recordId: parentId,
+            action: id === null ? "add" : "change",
+            changes,
+          });
+        }
+      }
     });
   } catch (error) {
+    /*
+     * The transaction rolled back, so the files this save uploaded or fetched
+     * are named by nothing -- their `media_asset` rows were made inside it and
+     * went with it. They go through the ordinary cleanup, which keeps any key
+     * some row still names (re-uploading the bytes a record already holds
+     * gives the same key) and deletes the rest. Never thrown from: a cleanup
+     * failure only leaves an orphan for the storage audit.
+     */
+    await deleteUnreferenced(uploadedThisSave(model, id, images.values, prepared));
+    if (error instanceof StaleRecordError) return { ok: false, error: STALE_RECORD };
+    if (error instanceof MissingRecordError) return { ok: false, error: "That record no longer exists." };
     if (isUniqueViolation(error)) {
       const field = uniqueField(model, error);
       const message = "Another record already uses that value.";
@@ -577,10 +697,33 @@ const FOREIGN_KEY_VIOLATION = "23503";
  * that** -- a superuser is a permission this application grants, and a foreign
  * key is not a permission this application is asked about.
  */
-async function deleteWithChildren(model: AdminFormModel, id: string): Promise<void> {
+async function deleteWithChildren(model: AdminFormModel, id: string, actor: AdminActor): Promise<void> {
   const targets = cascadeTargets(model);
 
   await db.transaction(async (tx) => {
+    /*
+     * The parent row is locked first, then its children touched -- the order
+     * `saveRecord` takes its locks in. Taken the other way round, a save and a
+     * delete of the same record could each hold what the other waits for, and
+     * Postgres would end one of them with a deadlock (`40P01`).
+     */
+    const [locked] = await tx.select({ id: model.pk }).from(model.from).where(eq(model.pk, id)).for("update");
+
+    /*
+     * Named in the change history before it goes: its label and slug, read
+     * under the lock, and nothing else -- see `deleteSnapshot`. On this
+     * transaction, so a delete that a foreign key refuses logs nothing.
+     */
+    if (locked) {
+      const values = await loadFormValues(model, id, tx);
+      await recordChange(tx, actor, {
+        modelKey: model.key,
+        recordId: id,
+        action: "delete",
+        changes: values ? deleteSnapshot(model, values) : {},
+      });
+    }
+
     for (const target of targets) {
       if (target.selfReference) {
         /*
@@ -645,7 +788,7 @@ export async function deleteRecord(key: string, id: string): Promise<SaveResult>
   ];
 
   try {
-    await deleteWithChildren(model, id);
+    await deleteWithChildren(model, id, actor);
   } catch (error) {
     if (driverError(error)?.code === FOREIGN_KEY_VIOLATION) {
       /*

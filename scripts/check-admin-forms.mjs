@@ -27,7 +27,7 @@
  *   npx tsx --conditions=react-server scripts/check-admin-forms.mjs [base]
  */
 import { config } from "dotenv";
-import { baseUrl, cookieScope, mintSession, reporter, sessionCookieName } from "./harness.mjs";
+import { baseUrl, cookieScope, mintSession, purgeChangeHistory, reporter, sessionCookieName } from "./harness.mjs";
 
 config({ path: ".env.local", quiet: true });
 config({ path: ".env", quiet: true });
@@ -83,6 +83,12 @@ const page = await context.newPage();
 const created = [];
 const createdOrgs = [];
 const createdMessages = [];
+/**
+ * Every id this run created, kept even after the record itself is deleted --
+ * `created` is emptied once the UI delete is proved -- so the change-history
+ * rows they produced are removed by exact id in the `finally`.
+ */
+const historyIds = new Set();
 
 /** A 1x1 PNG and a 1x1 GIF -- two files with genuinely different bytes. */
 const PNG = Buffer.from(
@@ -185,7 +191,10 @@ try {
     .from(skill)
     .where(eq(skill.name, `${MARK} One`));
 
-  if (made) created.push(made.id);
+  if (made) {
+    created.push(made.id);
+    historyIds.add(made.id);
+  }
   check("a record is created", Boolean(made), made ? `#${made.id}` : "no row");
   check("the slug filled itself from the name", made?.slug === `${MARK.toLowerCase()}-one`, made?.slug ?? "");
   /*
@@ -389,7 +398,10 @@ try {
     .select({ id: guestMessage.id, accountId: guestMessage.accountId })
     .from(guestMessage)
     .where(eq(guestMessage.body, `${MARK} message`));
-  if (message) createdMessages.push(message.id);
+  if (message) {
+    createdMessages.push(message.id);
+    historyIds.add(message.id);
+  }
 
   check("a guestbook message is created", Boolean(message), message ? `#${message.id}` : "no row");
   check(
@@ -428,7 +440,10 @@ try {
     .select({ id: organization.id, logoId: organization.logoId })
     .from(organization)
     .where(eq(organization.name, `${MARK} Org`));
-  if (org) createdOrgs.push(org.id);
+  if (org) {
+    createdOrgs.push(org.id);
+    historyIds.add(org.id);
+  }
 
   const firstKey = await keyOf(org?.logoId);
   check("an upload is stored against the record", Boolean(org?.logoId), firstKey || "no row");
@@ -563,6 +578,7 @@ try {
     .from(skill)
     .where(sql`${skill.name} like ${`${MARK}%`}`);
   check("the table is left as it was found", Number(left?.n ?? 1) === 0);
+  await purgeChangeHistory(pool, historyIds, check);
 
   await browser.close();
   await pool.end();

@@ -1,11 +1,15 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { grantableEntries, withImpliedView, type Grant } from "@/lib/auth/permissions";
+import { grantFromRow, grantRowSelect } from "@/lib/auth/grants";
 import { getStaffUser } from "@/lib/auth/staff";
+import { accessVersion, isCurrentVersion, postedVersion, STALE_ACCESS } from "@/lib/admin/record-version";
 import { ADMIN_ENTRIES } from "@/lib/admin/registry";
+import { diffAccessForLog, type LoggedChanges } from "@/lib/admin/change-log";
+import { recordChange } from "@/lib/admin/change-log-write";
 import { db } from "@/lib/db/client";
 import { account, adminAccess } from "@/lib/db/app-schema";
 import { isUuid } from "@/lib/utils/uuid";
@@ -87,13 +91,6 @@ export async function saveAccess(
   // `22P02` and throws out of the action rather than returning a result.
   if (!isUuid(accountId)) return { ok: false, error: "That account no longer exists." };
 
-  const [target] = await db
-    .select({ id: account.id, isStaff: account.isStaff, isSuperuser: account.isSuperuser })
-    .from(account)
-    .where(eq(account.id, accountId))
-    .limit(1);
-  if (!target) return { ok: false, error: "That account no longer exists." };
-
   const isSuperuser = data.get("isSuperuser") === "on";
 
   /*
@@ -109,30 +106,75 @@ export async function saveAccess(
     return { ok: false, error: "You cannot remove your own owner access." };
   }
 
-  /*
-   * A superuser's grants are not read by anything -- `can` answers on the role
-   * before it looks at the map -- so the matrix is disabled on the form and its
-   * checkboxes do not post. Writing whatever did arrive would silently blank
-   * the rows that are waiting there for the day the role is taken away again.
-   */
-  if (isSuperuser) {
-    // `is_staff` with it, and not as a courtesy: `getStaffUser` refuses an
-    // account without that flag before it looks at the role, so granting one
-    // without the other would hand somebody a role they cannot use and no way
-    // back that does not go through SQL. `account_superuser_is_staff` refuses
-    // the pair in the database; this is what keeps this screen from meeting it.
-    await db
-      .update(account)
-      .set({ isSuperuser: true, isStaff: true })
-      .where(eq(account.id, accountId));
-    revalidatePath("/admin/access");
-    revalidatePath(`/admin/access/${accountId}`);
-    return { ok: true, notice: "Saved. This account has full access." };
-  }
+  // Refused before anything is read: every real matrix posts one, so only a
+  // hand-made POST lacks it -- see `isCurrentVersion`.
+  const drawnFrom = postedVersion(data);
+  if (drawnFrom === null) return { ok: false, error: STALE_ACCESS };
 
   const grants = new Map(GRANTABLE.map((entry) => [entry.key, readGrant(data, entry.key)]));
 
-  await db.transaction(async (tx) => {
+  const outcome = await db.transaction(async (tx): Promise<"missing" | "stale" | "saved"> => {
+    /*
+     * **Lock the account, then ask whether the matrix is stale.** Two owners
+     * can have this screen open at once; without this, the second to press
+     * Save writes back every box they were shown, re-granting what the first
+     * had just removed. The role and every grant row are read through `tx`
+     * after the lock, in the shape the page computed its version from, so a
+     * save landing in between cannot slip past the comparison.
+     */
+    const [target] = await tx
+      .select({ id: account.id, isSuperuser: account.isSuperuser })
+      .from(account)
+      .where(eq(account.id, accountId))
+      .for("update");
+    if (!target) return "missing";
+
+    const current = await tx
+      .select(grantRowSelect)
+      .from(adminAccess)
+      .where(eq(adminAccess.accountId, accountId));
+    if (!isCurrentVersion(drawnFrom, accessVersion(target.isSuperuser, current))) return "stale";
+
+    /*
+     * The change history, on this transaction: the role flag and every grant
+     * that moved, as `"view,change"` word lists. An access save that changes
+     * nothing is not logged, the same rule an untouched record save follows.
+     */
+    const beforeGrants = Object.fromEntries(
+      current.map((row) => [row.key, grantFromRow(row)]),
+    );
+    const logged: LoggedChanges = diffAccessForLog(
+      { isSuperuser: target.isSuperuser, grants: beforeGrants },
+      { isSuperuser, grants: isSuperuser ? null : Object.fromEntries(grants) },
+    );
+    if (Object.keys(logged).length > 0) {
+      await recordChange(tx, actor, {
+        modelKey: "access",
+        recordId: accountId,
+        action: "access",
+        changes: logged,
+      });
+    }
+
+    /*
+     * A superuser's grants are not read by anything -- `can` answers on the role
+     * before it looks at the map -- so the matrix is disabled on the form and its
+     * checkboxes do not post. Writing whatever did arrive would silently blank
+     * the rows that are waiting there for the day the role is taken away again.
+     */
+    if (isSuperuser) {
+      // `is_staff` with it, and not as a courtesy: `getStaffUser` refuses an
+      // account without that flag before it looks at the role, so granting one
+      // without the other would hand somebody a role they cannot use and no way
+      // back that does not go through SQL. `account_superuser_is_staff` refuses
+      // the pair in the database; this is what keeps this screen from meeting it.
+      await tx
+        .update(account)
+        .set({ isSuperuser: true, isStaff: true })
+        .where(eq(account.id, accountId));
+      return "saved";
+    }
+
     await tx.update(account).set({ isSuperuser: false }).where(eq(account.id, accountId));
 
     /*
@@ -141,16 +183,9 @@ export async function saveAccess(
      * already, and deleting it here would quietly discard the grants of a
      * screen somebody is part-way through renaming.
      */
-    const existing = await tx
-      .select({ key: adminAccess.modelKey })
-      .from(adminAccess)
-      .where(
-        and(
-          eq(adminAccess.accountId, accountId),
-          inArray(adminAccess.modelKey, [...GRANTABLE_KEYS]),
-        ),
-      );
-    const stored = new Set(existing.map((row) => row.key));
+    const stored = new Set(
+      current.filter((row) => GRANTABLE_KEYS.has(row.key)).map((row) => row.key),
+    );
 
     for (const [key, grant] of grants) {
       const row = {
@@ -168,7 +203,11 @@ export async function saveAccess(
         await tx.insert(adminAccess).values({ accountId, modelKey: key, ...row });
       }
     }
+    return "saved";
   });
+
+  if (outcome === "missing") return { ok: false, error: "That account no longer exists." };
+  if (outcome === "stale") return { ok: false, error: STALE_ACCESS };
 
   /*
    * The rail, the index and every changelist this account sees are built from
@@ -178,6 +217,8 @@ export async function saveAccess(
    */
   revalidatePath("/admin/access");
   revalidatePath(`/admin/access/${accountId}`);
+
+  if (isSuperuser) return { ok: true, notice: "Saved. This account has full access." };
 
   const granted = [...grants.values()].filter((grant) => grant.view).length;
   return {

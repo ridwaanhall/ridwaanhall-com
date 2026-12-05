@@ -42,10 +42,21 @@ export function heatGrid(weeks: Week[], months: Month[], peak: number, describe:
     }
   });
   const columns = weeks.map((week) => week.firstDay);
-  const labels = months
+  // A label needs room for its three letters: three columns.
+  const ROOM = 3;
+  // The month's true column is the first week whose Sunday is on or after its
+  // first day, so a leading month that began before the grid sits at column 0.
+  const placed = months
     .map((month) => ({ column: columns.findIndex((first) => first >= month.firstDay), name: month.name }))
-    .filter((month) => month.column >= 0)
-    // Two labels in neighbouring columns would print over each other.
-    .filter((month, i, all) => i === 0 || month.column - all[i - 1].column >= 3);
+    // A trailing stub is dropped, not shifted: its text would run past the last
+    // column (the axis spans are nowrap) and be clipped by the scroller.
+    .filter((month) => month.column >= 0 && month.column + ROOM <= columns.length);
+  // Walk from the right so a collision costs the earlier label: the leading
+  // month is the stub (a few days of it), and the later one keeps its column.
+  const labels: HeatGrid["months"] = [];
+  for (let i = placed.length - 1; i >= 0; i--) {
+    const next = labels[0];
+    if (!next || next.column - placed[i].column >= ROOM) labels.unshift(placed[i]);
+  }
   return { cells, months: labels };
 }

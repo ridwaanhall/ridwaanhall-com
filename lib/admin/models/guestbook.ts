@@ -112,6 +112,9 @@ export const chatMessageForm: AdminFormModel = {
           kind: "textarea",
           required: true,
           maxLength: MAX_MESSAGE_LENGTH,
+          // A reader's own words are not copied into the change history,
+          // which is kept forever.
+          logRedact: true,
         },
       ],
     },

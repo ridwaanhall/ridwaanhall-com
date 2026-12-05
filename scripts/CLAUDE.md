@@ -8,6 +8,15 @@ Each harness covers one mechanism, runs against the live application, and cleans
 up after itself. Run the relevant ones before calling a change done; run all of
 them before a release.
 
+**That includes the change history.** Every save, delete and access change made
+through the admin writes an `app.admin_change` row, which is kept forever. A
+harness that creates `zz-` records through `saveRecord`, `deleteRecord` or
+`saveAccess` (the browser counts) keeps every id it captured, even after the
+record is gone, and in its `finally` calls `purgeChangeHistory(pool, ids, check)`
+from `harness.mjs`, which deletes those rows **by exact `record_id`, never by
+pattern**, and proves they are gone. Rows from snapshot-and-restore of real
+records stay: those were true live writes.
+
 ```bash
 npm test                                               # the unit suite, offline
 node scripts/check-form-reset.mjs                      # React does not reset an admin form after a save (offline, own browser page, no dev server)
@@ -30,6 +39,7 @@ npx tsx --conditions=react-server scripts/check-page-loading.mjs   # bar + skele
 npx tsx --conditions=react-server scripts/check-skeleton-shape.mjs # each skeleton vs its page
 npx tsx scripts/check-auth-adapter.mjs                 # Auth.js vs the live schema
 npx tsx scripts/check-comments.mjs                     # comment rules, rolled back
+npx tsx --conditions=react-server scripts/check-moderation-log.mjs  # pin/delete moderation reaches the history, own deletes do not (rolled back, purged by id)
 node scripts/check-drafts.mjs                           # a draft stays a draft
 node scripts/check-markdown.mjs                         # every page has a .md twin, no draft does
 npx tsx --conditions=react-server scripts/check-publish-reaches-page.mjs http://localhost:3002  # publish → page, no redeploy (needs `next build && next start -p 3002`)

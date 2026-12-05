@@ -11,9 +11,10 @@ import {
   type FormValues,
 } from "@/lib/admin/form";
 import { labelledRows, type FilterChoice } from "@/lib/admin/list";
-import { db } from "@/lib/db/client";
+import { db, type Executor } from "@/lib/db/client";
 import { imageFields } from "@/lib/admin/images";
 import { keyForMediaId } from "@/lib/admin/media";
+import { manyToManyValue } from "@/lib/admin/record-version";
 import { isUuid } from "@/lib/utils/uuid";
 
 /**
@@ -28,6 +29,12 @@ import { isUuid } from "@/lib/utils/uuid";
 export async function loadFormValues(
   model: AdminFormModel,
   id: string,
+  /**
+   * A transaction, when the read has to happen under its row lock: the save's
+   * version check recomputes from this, and a read outside the lock would race
+   * the write it is guarding. Every other caller reads through `db`.
+   */
+  executor: Executor = db,
 ): Promise<FormValues | null> {
   /*
    * A key that is not a uuid is "no such record", not an error. Postgres does
@@ -37,7 +44,7 @@ export async function loadFormValues(
    */
   if (!isUuid(id)) return null;
 
-  const [row] = await db.select(formSelect(model)).from(model.from).where(eq(model.pk, id)).limit(1);
+  const [row] = await executor.select(formSelect(model)).from(model.from).where(eq(model.pk, id)).limit(1);
   if (!row) return null;
 
   const values = toFormValues(model, row as Record<string, unknown>);
@@ -46,7 +53,7 @@ export async function loadFormValues(
   // `lib/admin/media.ts` for why the seam is here rather than in either half.
   for (const field of imageFields(formFields(model))) {
     const stored = values[field.name];
-    values[field.name] = typeof stored === "string" ? await keyForMediaId(stored) : "";
+    values[field.name] = typeof stored === "string" ? await keyForMediaId(stored, executor) : "";
   }
 
   // A many-to-many has no column on this record, so it is read from the join
@@ -54,11 +61,12 @@ export async function loadFormValues(
   for (const field of manyToManyFields(model)) {
     const source = field.manyToMany;
     if (!source) continue;
-    const linked = await db
+    const linked = await executor
       .select({ id: source.targetFk })
       .from(source.join)
       .where(eq(source.ownerFk, id));
-    values[field.name] = linked.map((entry) => String(entry.id));
+    // Sorted: a set read with no order -- see `manyToManyValue`.
+    values[field.name] = manyToManyValue(linked.map((entry) => entry.id));
   }
 
   return values;

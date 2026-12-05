@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 
 import { formFields } from "./form";
 import { ADMIN_FORM_MODELS, ADMIN_LIST_MODELS } from "./models";
+import { VERSION_FIELD } from "./record-version";
 import {
   ADMIN_ENTRIES,
   ADMIN_ENTRIES_BY_KEY,
@@ -206,6 +207,12 @@ describe("every form descriptor", () => {
     for (const [key, model] of forms) {
       const names = formFields(model).map((f) => f.name);
       assert.equal(new Set(names).size, names.length, `${key}: duplicate field name`);
+    }
+  });
+
+  it("never names a field after the hidden version input the save checks", () => {
+    for (const [key, model] of forms) {
+      for (const f of formFields(model)) assert.notEqual(f.name, VERSION_FIELD, `${key}: field shadows ${VERSION_FIELD}`);
     }
   });
 

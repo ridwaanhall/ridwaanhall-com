@@ -65,7 +65,7 @@ jobs:
       # read from git, not from the push event. The commit CI passed, not
       # main's tip: by the time CI finishes, main may already be ahead, and the
       # tag has to land on what was checked.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
@@ -151,13 +151,18 @@ jobs:
           range="${last:+${last}..}HEAD"
           echo "Commits in ${range}"
 
-          # One record per commit: its sha and whole message, split on control
-          # characters no message contains.
+          # One record per commit: its sha and message, split on control
+          # characters no message contains. The API refuses a message over
+          # 10,000 UTF-16 units, and a grouped Dependabot bump carries every
+          # changelog in its body (13KB for 22 updates), so each message is
+          # cut to 4,000 code points -- at most 8,000 units even if every one
+          # is an emoji. Only the subject and a BREAKING CHANGE footer are
+          # read, and neither sits that deep in a real commit.
           # Oldest first, so a release reads in the order things happened.
           git log --reverse --no-merges --format='%H%x1f%B%x1e' "$range" |
             jq -Rs --arg sha "$(git rev-parse HEAD)" '{
               sha: $sha,
-              commits: [split("\u001e")[] | ltrimstr("\n") | select(length > 0) | split("\u001f") | {sha: .[0], message: (.[1] // "")}]
+              commits: [split("\u001e")[] | ltrimstr("\n") | select(length > 0) | split("\u001f") | {sha: .[0], message: ((.[1] // "") | .[0:4000])}]
             }' > push.json
           echo "$(jq '.commits | length' push.json) commits to send."
 

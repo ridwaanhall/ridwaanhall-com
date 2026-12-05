@@ -26,9 +26,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -37,6 +37,10 @@ jobs:
       # fails if `package.json` and the lockfile disagree, which is the point of
       # running it here at all.
       - run: npm ci
+
+      # Known high-severity advisories in what production ships fail the run.
+      - name: Audit
+        run: npm audit --omit=dev --audit-level=high
 
       # `tsc` on its own cannot type-check this app, and the way it fails is
       # confusing: some files use `PageProps` and `RouteContext`, which are
@@ -92,8 +96,15 @@ jobs:
       # request, and it states plainly which runs are meant to hold the URL.
       # Moving STORAGE_POSTGRES_URL into a GitHub environment that only `main`
       # may deploy to would be the stronger fence; that is the owner's decision.
+      #
+      # Dependabot's runs are excluded too: they receive no Actions secrets, so
+      # the URL is empty and the build throws collecting the blog image routes.
+      # The Vercel preview holds the secrets and builds the pull request, and is
+      # the build gate for dependency PRs. The database URL must not become a
+      # Dependabot secret: that would run new third-party code with production
+      # database access.
       - name: Build
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        if: (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]'
         run: npm run build
         env:
           STORAGE_POSTGRES_URL: ${{ secrets.STORAGE_POSTGRES_URL }}
@@ -107,7 +118,7 @@ jobs:
       # because prose named it, and no public class that is also a utility.
       # Skipped exactly when the build is, since there is no CSS to read then.
       - name: CSS checks
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        if: (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]'
         run: |
           node scripts/check-css-sources.mjs
           node scripts/check-class-collisions.mjs

@@ -163,6 +163,9 @@ export function permits(
   action: AdminAction,
   model: { canCreate?: boolean | "superuser"; canDelete?: boolean | "superuser" } | null,
 ): boolean {
+  // A `readOnly` screen is written through by nobody, superuser included --
+  // asked before `can`, whose superuser short-circuit would otherwise say yes.
+  if (action !== "view" && ADMIN_ENTRIES_BY_KEY.get(key)?.readOnly) return false;
   if (!can(actor, key, action)) return false;
   if (action === "view") return true;
   if (!model) return false;

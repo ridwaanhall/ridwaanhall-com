@@ -6,6 +6,7 @@ import { BackIcon } from "@/components/admin/admin-icons";
 import { NothingHere } from "@/components/admin/nothing-here";
 import { accessAccountSelect } from "@/lib/admin/models/access";
 import { formModelFor } from "@/lib/admin/models";
+import { accessVersion } from "@/lib/admin/record-version";
 import { ADMIN_ENTRIES } from "@/lib/admin/registry";
 import {
   grantableEntries,
@@ -14,6 +15,7 @@ import {
   type AdminAction,
   type Grant,
 } from "@/lib/auth/permissions";
+import { grantFromRow, grantRowSelect } from "@/lib/auth/grants";
 import { getStaffUser, requireSuperuser } from "@/lib/auth/staff";
 import { db } from "@/lib/db/client";
 import { account, adminAccess } from "@/lib/db/app-schema";
@@ -88,21 +90,12 @@ export default async function AdminAccessRecordPage({
   if (!target) return <Missing listHref={listHref} />;
 
   const stored = await db
-    .select({
-      key: adminAccess.modelKey,
-      view: adminAccess.canView,
-      add: adminAccess.canAdd,
-      change: adminAccess.canChange,
-      delete: adminAccess.canDelete,
-    })
+    .select(grantRowSelect)
     .from(adminAccess)
     .where(eq(adminAccess.accountId, id));
 
   const byKey = new Map<string, Grant>(
-    stored.map((row) => [
-      row.key,
-      { view: row.view, add: row.add, change: row.change, delete: row.delete },
-    ]),
+    stored.map((row) => [row.key, grantFromRow(row)]),
   );
 
   const rows: MatrixRow[] = grantableEntries(ADMIN_ENTRIES).map((entry) => {
@@ -184,6 +177,7 @@ export default async function AdminAccessRecordPage({
         username={target.username}
         isSelf={target.id === actor.id}
         initialSuperuser={target.isSuperuser}
+        version={accessVersion(target.isSuperuser, stored)}
         rows={rows}
         listHref={listHref}
       />

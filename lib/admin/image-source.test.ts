@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { imageSourceFor, type ImageSourceInput } from "./image-source";
+import { imageKeysIn, imageSourceFor, type ImageSourceInput } from "./image-source";
 
 /** The resting state of every save: nothing chosen, nothing typed, nothing ticked. */
 const base: ImageSourceInput = {
@@ -81,5 +81,16 @@ describe("imageSourceFor", () => {
     it("is a problem when nothing supplies it", () => {
       assert.equal(decide({ required: true }).kind, "error");
     });
+  });
+});
+
+describe("imageKeysIn", () => {
+  it("returns the keys a save stored, and nothing for a cleared or untouched field", () => {
+    const values = { photo: "profile/a-1.webp", logo: null, cover: "", title: "not an image" };
+    assert.deepEqual(imageKeysIn(values, ["photo", "logo", "cover", "banner"]), ["profile/a-1.webp"]);
+  });
+
+  it("reads only the named image fields", () => {
+    assert.deepEqual(imageKeysIn({ title: "project/x.webp" }, ["photo"]), []);
   });
 });

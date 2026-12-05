@@ -61,6 +61,12 @@ export type ListColumn<Row> = {
   prose?: boolean;
   /** The cell's value. Primitives only, so a descriptor needs no JSX. */
   value: (row: Row) => string | number | boolean | null;
+  /**
+   * Where the cell links to, if anywhere. Not on the first column, which
+   * always links to the row's own record. Built with `adminPath` by the
+   * descriptor; `null` draws plain text.
+   */
+  href?: (row: Row) => string | null;
 };
 
 /**

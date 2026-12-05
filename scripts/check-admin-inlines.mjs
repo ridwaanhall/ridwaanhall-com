@@ -32,7 +32,7 @@
  *   npx tsx --conditions=react-server scripts/check-admin-inlines.mjs [base]
  */
 import { config } from "dotenv";
-import { baseUrl, cookieScope, mintSession, reporter, sessionCookieName } from "./harness.mjs";
+import { baseUrl, cookieScope, mintSession, purgeChangeHistory, reporter, sessionCookieName } from "./harness.mjs";
 
 config({ path: ".env.local", quiet: true });
 config({ path: ".env", quiet: true });
@@ -96,6 +96,9 @@ let snapshotHighlights = null;
 let snapshotLinks = null;
 let applicationId = null;
 const createdApplications = [];
+// Every application id this run made, kept after `applicationId` is cleared by
+// the UI delete, so its change-history rows are removed by exact id.
+const historyIds = new Set();
 let techStackProject = null;
 let techStackBefore = null;
 
@@ -250,6 +253,7 @@ try {
     })
     .returning({ id: application.id });
   applicationId = created.id;
+  historyIds.add(created.id);
 
   // A record created with a child row in the same submit: the inline carries the
   // parent's id, which does not exist until the parent insert returns.
@@ -266,7 +270,10 @@ try {
     .select({ id: application.id })
     .from(application)
     .where(eq(application.title, "zz-inline-check-created"));
-  if (born) createdApplications.push(born.id);
+  if (born) {
+    createdApplications.push(born.id);
+    historyIds.add(born.id);
+  }
   const bornSteps = born
     ? await children(applicationStep, applicationStep.applicationId, born.id, applicationStep.position)
     : [];
@@ -544,6 +551,10 @@ try {
     await db.delete(application).where(eq(application.id, id));
     console.log(`  ..    cleaned up application #${id}`);
   }
+  // The rows the admin logged for these two `zz-` applications -- the UI save
+  // and delete of the first, the create of the second. Snapshot-and-restore
+  // saves of the real profile and project are true live writes and stay.
+  await purgeChangeHistory(pool, historyIds, check);
 
   if (techStackProject !== null && techStackBefore !== null) {
     await db

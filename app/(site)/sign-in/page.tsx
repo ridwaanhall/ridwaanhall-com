@@ -26,11 +26,15 @@ export default function SignInPage({ searchParams }: { searchParams: Promise<{ e
     <main className={MAIN} data-quiet="">
       <div>
         <section className="wrap sign-in">
-          <div className="panel sign-card" data-fh-enter="">
-            <h1 className="t2">Sign in</h1>
-            <p className="meta" style={{ fontSize: 15 }}>
+          <div>
+            <h1 className="t1" data-fh-split="">
+              Sign in
+            </h1>
+            <p className="lead" style={{ marginTop: 20, maxWidth: "46ch" }}>
               To comment on posts and sign the guestbook. Nothing is ever posted for you.
             </p>
+          </div>
+          <div className="panel sign-card" data-fh-enter="">
             {/* `null`, not a skeleton: there is usually nothing here at all, and
                 a placeholder for the absence of an error would be an error
                 message in every way but the words. */}

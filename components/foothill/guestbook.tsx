@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useState, useTransition } from "react";
 
 import { Avatar } from "@/components/foothill/account-menu";
@@ -15,7 +15,7 @@ import { MAX_MESSAGE_LENGTH, MIN_MESSAGE_LENGTH, type Thread, type ThreadMessage
 import { notify } from "@/lib/notify";
 import { shortDate } from "@/lib/site/display";
 
-export type Viewer = { userId: string | null; canPost: boolean; canPin: boolean; canDelete: boolean };
+type Viewer = { userId: string | null; canPost: boolean; canPin: boolean; canDelete: boolean };
 
 type Result = { ok: true; notice: string } | { ok: false; error: string };
 
@@ -184,7 +184,7 @@ export function Guestbook({
       )}
       <AnimatePresence initial={false}>
         {replyTo === message.id && (
-          <motion.div
+          <m.div
             key="reply"
             className="reply-box"
             initial={{ height: 0, opacity: 0 }}
@@ -219,7 +219,7 @@ export function Guestbook({
                 Post reply
               </ActionButton>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
       {!small && replies(message).length > 0 && (
@@ -313,7 +313,7 @@ export function Guestbook({
         )}
         <AnimatePresence initial={false}>
           {[...pinned, ...rest.slice(0, shown)].map((message) => (
-            <motion.div
+            <m.div
               layout
               key={message.id}
               initial={{ opacity: 0, y: 12 }}
@@ -322,7 +322,7 @@ export function Guestbook({
               transition={{ duration: 0.4, ease: EASE }}
             >
               {renderMessage(message)}
-            </motion.div>
+            </m.div>
           ))}
         </AnimatePresence>
         {rest.length > shown && (

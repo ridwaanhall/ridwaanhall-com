@@ -5,7 +5,9 @@ import { useLayoutEffect, useRef } from "react";
 
 import { Icon } from "@/components/foothill/icons";
 import { openMarkdown } from "@/components/foothill/markdown";
-import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "@/lib/motion/gsap";
+import { Roll } from "@/components/foothill/roll";
+import { gsapIfLoaded, MOTION_OK } from "@/lib/motion/gsap";
+import { useGsapEffect } from "@/lib/motion/use-gsap";
 import { hasTwin, twinOf } from "@/lib/site/twins";
 
 /**
@@ -13,6 +15,11 @@ import { hasTwin, twinOf } from "@/lib/site/twins";
  * climbing into place as the reader reaches the end. Its size is measured
  * rather than guessed: the word is set at 100px, measured, and scaled to 96%
  * of its band, so a longer username still fits.
+ *
+ * The fit does not wait for GSAP: the word is sized and its band measured in
+ * the first layout, so the footer is right before any script has loaded. GSAP
+ * only adds the climb, and refreshes its triggers once it has landed (and after
+ * each later fit) so they measure the band as it now is.
  */
 export function GiantWord({ word }: { word: string }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -29,7 +36,7 @@ export function GiantWord({ word }: { word: string }) {
       // The band is as tall as the letters are, at any width: a height set by
       // the viewport alone crops the word differently at every resolution.
       el.parentElement!.style.height = `${size * 0.8}px`;
-      ScrollTrigger.refresh();
+      gsapIfLoaded()?.ScrollTrigger.refresh();
     };
     fit();
     document.fonts?.ready.then(fit);
@@ -37,7 +44,7 @@ export function GiantWord({ word }: { word: string }) {
     return () => window.removeEventListener("resize", fit);
   }, []);
 
-  useGSAP(() => {
+  useGsapEffect(({ gsap, ScrollTrigger }) => {
     const el = ref.current;
     if (!el?.parentElement) return;
     const mm = gsap.matchMedia();
@@ -52,6 +59,7 @@ export function GiantWord({ word }: { word: string }) {
         },
       );
     });
+    ScrollTrigger.refresh();
     return () => mm.revert();
   });
 
@@ -93,9 +101,7 @@ export function LlmsLink() {
       }}
     >
       <Icon name="md" />
-      <span className="roll">
-        <span>llms.txt</span>
-      </span>
+      <Roll>llms.txt</Roll>
     </a>
   );
 }

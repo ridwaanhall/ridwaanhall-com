@@ -53,7 +53,7 @@ export function FilterBarSkeleton({ sort = 200, view = 108 }: { sort?: number; v
 }
 
 /** A page heading as `PageHead` draws it: two title lines, a lead, and the facts. */
-export function HeadSkeleton({ facts = 4, lines = 2, fold }: { facts?: number; lines?: number; fold?: boolean }) {
+export function HeadSkeleton({ facts = 4, lines = 2, ledger = false }: { facts?: number; lines?: number; ledger?: boolean }) {
   return (
     <section className="head wrap">
       <div style={{ display: "grid", gap: 12 }}>
@@ -66,7 +66,7 @@ export function HeadSkeleton({ facts = 4, lines = 2, fold }: { facts?: number; l
         </div>
       </div>
       {facts > 0 && (
-        <div className="facts" data-fold={fold ? "" : undefined}>
+        <div className={ledger ? "facts ledger" : "facts"}>
           {Array.from({ length: facts }, (_, i) => (
             <div key={i}>
               <Bar w="38%" />
@@ -75,17 +75,12 @@ export function HeadSkeleton({ facts = 4, lines = 2, fold }: { facts?: number; l
           ))}
         </div>
       )}
-      {facts > 0 && fold && (
-        <div className="facts-line">
-          <Bar w="78%" />
-        </div>
-      )}
     </section>
   );
 }
 
 /** A project or post card: the picture, the title, two lines and the meta row. */
-export function CardSkeleton() {
+function CardSkeleton() {
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <Bar w="100%" h="auto" r="var(--fh-r-img)" style={{ aspectRatio: "16 / 10" }} />
@@ -101,11 +96,26 @@ export function CardSkeleton() {
   );
 }
 
-export function CardsSkeleton({ count = 3 }: { count?: number }) {
+/** `two` is the 2-wide grid Selected work uses; the default is the 3-wide one. */
+export function CardsSkeleton({ count = 3, two = false }: { count?: number; two?: boolean }) {
   return (
-    <div className="pgrid three">
+    <div className={two ? "pgrid" : "pgrid three"}>
       {Array.from({ length: count }, (_, i) => (
         <CardSkeleton key={i} />
+      ))}
+    </div>
+  );
+}
+
+/** The ruled row of figures: `count` of them, in the column count `.kpis` gives that many. */
+export function KpisSkeleton({ count = 4 }: { count?: 2 | 3 | 4 }) {
+  return (
+    <div className={count === 2 ? "kpis" : `kpis k${count}`}>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i}>
+          <Bar w="50%" h="clamp(28px, 4vw, 40px)" />
+          <Bar w="70%" h={13} />
+        </div>
       ))}
     </div>
   );

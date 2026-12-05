@@ -1,10 +1,9 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useSyncExternalStore } from "react";
 
 import { cn } from "@/lib/utils/cn";
-import { useHydrated } from "@/lib/utils/use-hydrated";
 
 /**
  * Light/dark theme toggle.
@@ -45,7 +44,7 @@ export function ThemeToggle({
   // `false` on the server, `true` once hydrated -- without a setState in an
   // effect, which React 19 flags for triggering a cascading render. Used only
   // to decide whether `aria-pressed` can be stated truthfully yet.
-  const hydrated = useHydrated();
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
 
   const toggle = useCallback(() => {
     const next = resolvedTheme === "light" ? "dark" : "light";
@@ -115,6 +114,10 @@ export function ThemeToggle({
  * two answers to one pointer.
  */
 const ICON_MOTION = "icon-shake transition-transform duration-500 ease-out group-active:scale-90";
+
+/** The hydration flag never changes after mount, so there is nothing to
+ *  subscribe to. */
+const subscribeNever = () => () => {};
 
 const MODE_CLASSES = ["theme-switching", "theme-crossfade", "theme-fading"];
 const FADE_MS = 320;

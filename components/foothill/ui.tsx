@@ -75,9 +75,9 @@ export function ProjectStatus({ slug, label, description }: { slug: string; labe
 /* --------------------------------------------------------------- the frame */
 
 /** Ruled facts beside a page title, drawn from what the page already loaded. */
-export function Facts({ rows, fold }: { rows: [React.ReactNode, React.ReactNode][]; fold?: boolean }) {
+export function Facts({ rows, ledger = false }: { rows: [React.ReactNode, React.ReactNode][]; ledger?: boolean }) {
   return (
-    <dl className="facts" data-fold={fold ? "" : undefined}>
+    <dl className={ledger ? "facts ledger" : "facts"}>
       {rows.map(([term, value], index) => (
         <div key={index}>
           <dt>{term}</dt>
@@ -99,7 +99,7 @@ export function PageHead({
   facts,
   crumb,
   markdown,
-  fold,
+  ledger,
   children,
 }: {
   title: React.ReactNode;
@@ -108,8 +108,8 @@ export function PageHead({
   crumb?: React.ReactNode;
   /** The page's path, whose `.md` twin the chips under the title open. */
   markdown?: string;
-  /** The facts as one muted line on a phone, where they would be four rows. */
-  fold?: string;
+  /** Short figures: set the facts in two ruled columns, the odd one out spanning. */
+  ledger?: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -125,8 +125,7 @@ export function PageHead({
       </div>
       {facts && facts.length > 0 && (
         <div data-fh-enter="">
-          <Facts rows={facts} fold={Boolean(fold)} />
-          {fold && <p className="facts-line">{fold}</p>}
+          <Facts rows={facts} ledger={ledger} />
         </div>
       )}
     </section>
@@ -268,7 +267,6 @@ export function Thumb({
   sizes = "(min-width: 1024px) 380px, (min-width: 640px) 50vw, 100vw",
   priority = false,
   ratio,
-  eye = true,
   kind,
   motif,
 }: {
@@ -278,7 +276,6 @@ export function Thumb({
   sizes?: string;
   priority?: boolean;
   ratio?: string;
-  eye?: boolean;
   /** A project's category slug, which chooses the sketch drawn when there is no picture. */
   kind?: string | null;
   /** Overrides `kind`: a post has no category slug of its own to draw by. */
@@ -290,11 +287,6 @@ export function Thumb({
         <SiteImage src={src} alt={alt} fill sizes={sizes} priority={priority} />
       ) : (
         <NoImage title={title} kind={kind} motif={motif} />
-      )}
-      {eye && (
-        <span className="go" aria-hidden="true">
-          <Icon name="eye" />
-        </span>
       )}
     </div>
   );
@@ -314,7 +306,7 @@ export function Logo({ src, name, size }: { src?: string | null; name: string; s
   const box = size ? { width: size, height: size } : undefined;
   if (!src)
     return (
-      <span className="logo mono-tile" style={size ? { ...box, fontSize: Math.max(12, size / 3) } : undefined} aria-hidden="true">
+      <span className="logo mono-tile" style={size ? { ...box, fontSize: size / 3 } : undefined} aria-hidden="true">
         {initials(name)}
       </span>
     );

@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
 import { CopyButton, RetryButton, Seg } from "@/components/foothill/controls";
@@ -55,7 +55,7 @@ export function MarkdownChips({ path }: { path: string }) {
     <div className="page-md">
       <button
         type="button"
-        className="md-chip md-path"
+        className="md-chip"
         onClick={() => openMarkdown(file)}
         title="The same page as plain Markdown, for language models and anything that wants text"
       >
@@ -206,7 +206,7 @@ export function MarkdownViewer() {
     <AnimatePresence>
       {file && (
         <>
-          <motion.div
+          <m.div
             key="md-backdrop"
             className="backdrop"
             style={{ zIndex: 82 }}
@@ -215,7 +215,7 @@ export function MarkdownViewer() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           />
-          <motion.div
+          <m.div
             key="md"
             className="cv-view md-view"
             role="dialog"
@@ -306,7 +306,7 @@ export function MarkdownViewer() {
                 </pre>
               )}
             </div>
-          </motion.div>
+          </m.div>
         </>
       )}
     </AnimatePresence>

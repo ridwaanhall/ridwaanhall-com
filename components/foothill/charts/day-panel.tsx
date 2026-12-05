@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useState } from "react";
 
 import { EmptyTrack, fillOf, Kpi, Legend, Timeline } from "@/components/foothill/charts/boxes";
@@ -63,7 +63,7 @@ export function DayPanel({ today, yesterday }: { today: WakatimeDay | null; yest
       <p className="sr">{summary}</p>
       <Animate>
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={which} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+          <m.div key={which} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
             {day.has_activity ? (
               <>
                 <div className="panel-b">
@@ -96,7 +96,7 @@ export function DayPanel({ today, yesterday }: { today: WakatimeDay | null; yest
                 </div>
               </>
             )}
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </Animate>
     </section>

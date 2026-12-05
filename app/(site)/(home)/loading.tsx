@@ -1,6 +1,6 @@
-import { Bar, CardsSkeleton, PageSkeleton } from "@/components/foothill/skeleton";
+import { Bar, CardsSkeleton, KpisSkeleton, PageSkeleton } from "@/components/foothill/skeleton";
 
-/** Home while it loads: the name and the role, the ticker, then the work. */
+/** Home while it loads: the name and the role, the ticker, the four figures, then the work. */
 export default function Loading() {
   return (
     <PageSkeleton>
@@ -26,8 +26,11 @@ export default function Loading() {
           ))}
         </div>
       </div>
-      <section className="wrap sec" style={{ borderTop: 0 }}>
-        <CardsSkeleton count={3} />
+      <section className="wrap sec">
+        <KpisSkeleton />
+      </section>
+      <section className="wrap sec">
+        <CardsSkeleton count={4} two />
       </section>
     </PageSkeleton>
   );

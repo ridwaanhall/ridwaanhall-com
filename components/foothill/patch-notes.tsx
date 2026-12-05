@@ -7,7 +7,7 @@ import { KIND_LABEL, groupByKind } from "@/lib/patch-notes/commits";
 import { longDate } from "@/lib/utils/format";
 
 /** A version as an anchor: "4.1.0" becomes `v4-1-0`, which a URL fragment can hold. */
-export const releaseId = (version: string) => `v${version.replace(/\./g, "-")}`;
+const releaseId = (version: string) => `v${version.replace(/\./g, "-")}`;
 
 /**
  * The release history: one section per version, newest first, with the
@@ -32,6 +32,7 @@ export function PatchNotesPage({ notes }: { notes: PatchNote[] }) {
           title="Patch notes"
           lead="What changed on this site, release by release. Every push to main that passes its checks becomes one."
           markdown="/patch-notes"
+          ledger
           facts={[
             ["Latest", latest ? `v${latest.version}` : "None yet"],
             ["Released", latest ? longDate(latest.released_at) : "—"],

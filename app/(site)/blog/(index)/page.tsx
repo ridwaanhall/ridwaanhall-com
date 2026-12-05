@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { PostCard } from "@/components/foothill/cards";
+import { PostRow } from "@/components/foothill/cards";
 import { MAIN } from "@/components/foothill/layout";
 import { PageMotion, Reveal } from "@/components/foothill/motion";
 import { postView } from "@/components/foothill/rows";
@@ -53,11 +53,6 @@ export default async function BlogPage({ searchParams }: { searchParams: Writing
           title="Mostly about code, sometimes about everything else."
           lead="Notes on building APIs and models, guides I wished existed, and things I wanted to think through in writing."
           markdown="/blog"
-          fold={
-            posts.length > 0
-              ? `${posts.length} ${posts.length === 1 ? "post" : "posts"} · ${reads.toLocaleString("en-US")} reads · Latest ${postView(posts[0]).date}`
-              : undefined
-          }
           facts={[
             ["Posts", posts.length],
             ["Read", `${reads.toLocaleString("en-US")} times`],
@@ -92,9 +87,9 @@ export default async function BlogPage({ searchParams }: { searchParams: Writing
             {featured.length > 0 && (
               <section className="wrap sec" style={{ borderTop: 0, paddingTop: 0 }}>
                 <Heading title="Start here" count={featured.length} note="Picked as the best way in." />
-                <Reveal stagger className="pgrid three">
+                <Reveal stagger className="rows">
                   {featured.map((post) => (
-                    <PostCard key={post.slug} post={post} />
+                    <PostRow key={post.slug} post={post} note={post.summary} />
                   ))}
                 </Reveal>
               </section>

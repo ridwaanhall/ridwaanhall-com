@@ -29,8 +29,10 @@ export function Notifications() {
     <Toaster
       position="bottom-center"
       visibleToasts={4}
-      offset={24}
-      mobileOffset={16}
+      // The public site's phone tab bar sets `--fh-tabbar-clear` (styles/site.css);
+      // anywhere else it is unset and these are the plain 24 and 16.
+      offset={{ bottom: "calc(24px + var(--fh-tabbar-clear, 0px))" }}
+      mobileOffset={{ bottom: "calc(16px + var(--fh-tabbar-clear, 0px))" }}
       gap={8}
       // `expand`, because the original showed every toast at full size in a
       // plain column. Sonner's default collapses the stack into a scaled deck

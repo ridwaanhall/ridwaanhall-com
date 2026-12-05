@@ -50,3 +50,19 @@ export function PostCard({ post, priority = false }: { post: PostView; priority?
     </Link>
   );
 }
+
+/** A post as a ruled row: its date, the title with a line under it, the time to read. */
+export function PostRow({ post, note }: { post: PostView; note: React.ReactNode }) {
+  return (
+    <Link className="wrow" href={`/blog/${post.slug}` as Route}>
+      <span className="mono mute">{post.date}</span>
+      <span>
+        <span className="t">{post.title}</span>
+        <span className="meta" style={{ display: "block", marginTop: 4 }}>
+          {note}
+        </span>
+      </span>
+      <span className="meta r">{post.minutes} min read</span>
+    </Link>
+  );
+}

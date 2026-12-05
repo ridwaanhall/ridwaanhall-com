@@ -3,15 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PostCard } from "@/components/foothill/cards";
+import { PostRow } from "@/components/foothill/cards";
 import { CopyButton } from "@/components/foothill/controls";
-import { Icon } from "@/components/foothill/icons";
 import { MAIN } from "@/components/foothill/layout";
-import { MarkdownChips } from "@/components/foothill/markdown";
 import { PageMotion, Reveal } from "@/components/foothill/motion";
-import { ArticleTools, PostBar, PostContents, ShareCopy } from "@/components/foothill/post";
+import { ArticleTools, PostContents } from "@/components/foothill/post";
 import { postView } from "@/components/foothill/rows";
-import { Button, Crumb, Heading, TextLink, Thumb } from "@/components/foothill/ui";
+import { Button, Crumb, Heading, PageHead, TextLink, Thumb } from "@/components/foothill/ui";
 import { JsonLdScript } from "@/components/seo/json-ld";
 import { CommentSectionFor, CommentSectionSkeleton } from "@/components/site/comments/mount";
 import { RichText } from "@/components/site/rich-text";
@@ -58,94 +56,44 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
     .sort((a, b) => b.shared - a.shared || a.index - b.index)
     .slice(0, 3)
     .map(({ entry }) => postView(entry));
-  // The post's own sections, for the contents beside it. The top level the
-  // body actually has (a post may use only the third level), listed when
-  // there are at least two.
+  // The post's own sections, for the contents list beside it. The top level
+  // only when there are enough of them; a post too short for three is read
+  // straight through.
   const { headings } = outlineHtml(sanitizeRichText(post.content_html));
-  const level = headings.some((heading) => heading.level === 2) ? 2 : 3;
-  const contents = headings.filter((heading) => heading.level === level).map(({ id, label }) => ({ id, label }));
+  const top = headings.filter((heading) => heading.level === 2);
+  const contents = (top.length >= 3 ? top : headings).map(({ id, label }) => ({ id, label }));
   const share = encodeURIComponent(url);
   const said = encodeURIComponent(post.title);
-  const by = post.author || about.name;
-  const views = post.views.toLocaleString("en-US");
-  const facts: [string, string][] = [
-    ["By", by],
-    ["Published", view.date],
-    ["Reading", `${view.minutes} min`],
-    ["Views", views],
-  ];
 
   return (
     <main className={MAIN}>
-      <div className="fh-progress" aria-hidden="true" />
       <JsonLdScript schemas={blogDetailSchemas(about, post)} />
       <div>
-        <div className="wrap bd">
-          <aside className="bd-rail" aria-label="About this post">
-            <Crumb href="/blog">Writing</Crumb>
-            <span className="tag bd-cat">{view.category}</span>
-            <dl className="bd-facts">
-              {facts.map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="bd-block">
-              <span className="mono mute">Share</span>
-              <div className="bd-icons">
-                <ShareCopy url={url} />
-                <a className="bd-ib" aria-label="Share on X" title="Share on X" href={`https://x.com/intent/post?url=${share}&text=${said}`} target="_blank" rel="noopener noreferrer">
-                  <Icon name="xlogo" />
-                </a>
-                <a className="bd-ib" aria-label="Share on LinkedIn" title="Share on LinkedIn" href={`https://www.linkedin.com/sharing/share-offsite/?url=${share}`} target="_blank" rel="noopener noreferrer">
-                  <Icon name="linkedin" />
-                </a>
-                <a className="bd-ib" aria-label="Share by email" title="Share by email" href={`mailto:?subject=${said}&body=${share}`}>
-                  <Icon name="mail" />
-                </a>
-              </div>
-            </div>
-            {contents.length >= 2 && (
-              <div className="bd-block">
-                <span className="mono mute">On this page</span>
-                <PostContents entries={contents} />
-              </div>
-            )}
-          </aside>
-
-          <article className="bd-main">
-            <header className="bd-head">
-              <div className="bd-crumb">
-                <Crumb href="/blog">{`Writing · ${view.category}`}</Crumb>
-              </div>
-              <h1 className="t1" data-fh-split="">
-                {post.title}
-              </h1>
-              {post.description && <p className="lead">{post.description}</p>}
-              <MarkdownChips path={`/blog/${post.slug}`} />
-              <dl className="bd-strip">
-                {facts.map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="bd-line">{`${by} · ${view.date} · ${view.minutes} min read · ${views} views`}</p>
-              {contents.length >= 2 && <PostContents entries={contents} variant="chips" />}
-            </header>
-            {view.image && (
-              <div className="bd-cover">
-                <Thumb src={view.image} alt={view.imageAlt} title={post.title} ratio="16 / 8" priority eye={false} sizes="(min-width: 1200px) 700px, 100vw" />
-              </div>
-            )}
-            <div id="post-body" className="bd-body">
+        <PageHead
+          crumb={<Crumb href="/blog">{`Writing · ${view.category}`}</Crumb>}
+          title={post.title}
+          lead={post.description}
+          markdown={`/blog/${post.slug}`}
+          ledger
+          facts={[
+            ["By", post.author || about.name],
+            ["Published", view.date],
+            ["Reading time", `${view.minutes} min`],
+            ["Views", post.views.toLocaleString("en-US")],
+          ]}
+        />
+        {view.image && (
+          <section className="wrap">
+            <Thumb src={view.image} alt={view.imageAlt} title={post.title} ratio="16 / 8" priority sizes="(min-width: 1200px) 1104px, 100vw" />
+          </section>
+        )}
+        <article className="wrap post-grid">
+          {contents.length >= 3 && <PostContents entries={contents} />}
+          <div style={{ minWidth: 0 }}>
+            <div id="post-body">
               <RichText html={post.content_html} className="article" outline />
             </div>
-            <div data-bd-end="" aria-hidden="true" />
-            <div className="bd-foot">
+            <div className="post-foot">
               {post.tags.length > 0 && (
                 <div className="sk-list" aria-label="Tags">
                   {post.tags.map((tag) => (
@@ -155,7 +103,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
                   ))}
                 </div>
               )}
-              <div className="share bd-share">
+              <div className="share">
                 <span className="meta" style={{ marginRight: 6 }}>
                   Share
                 </span>
@@ -171,32 +119,33 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
                 </Button>
               </div>
             </div>
-            {(newer || older) && (
-              <nav className="pn bd-pn" aria-label="More posts">
-                {older ? (
-                  <Link href={`/blog/${older.slug}`} className="pn-a">
-                    <span className="mono mute">Older post</span>
-                    <span className="t3">{older.title}</span>
-                    <span className="meta">
-                      {older.category} · {older.date}
-                    </span>
-                  </Link>
-                ) : (
-                  <span />
-                )}
-                {newer && (
-                  <Link href={`/blog/${newer.slug}`} className="pn-a r">
-                    <span className="mono mute">Newer post</span>
-                    <span className="t3">{newer.title}</span>
-                    <span className="meta">
-                      {newer.category} · {newer.date}
-                    </span>
-                  </Link>
-                )}
-              </nav>
+          </div>
+        </article>
+
+        {(newer || older) && (
+          <nav className="wrap pn" aria-label="More posts">
+            {older ? (
+              <Link href={`/blog/${older.slug}`} className="pn-a">
+                <span className="mono mute">Older post</span>
+                <span className="t3">{older.title}</span>
+                <span className="meta">
+                  {older.category} · {older.date}
+                </span>
+              </Link>
+            ) : (
+              <span />
             )}
-          </article>
-        </div>
+            {newer && (
+              <Link href={`/blog/${newer.slug}`} className="pn-a r">
+                <span className="mono mute">Newer post</span>
+                <span className="t3">{newer.title}</span>
+                <span className="meta">
+                  {newer.category} · {newer.date}
+                </span>
+              </Link>
+            )}
+          </nav>
+        )}
 
         <section className="wrap sec">
           <Suspense fallback={<CommentSectionSkeleton />}>
@@ -211,9 +160,9 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
                 {`All ${posts.length} posts`}
               </TextLink>
             </Heading>
-            <Reveal stagger className="pgrid three">
+            <Reveal stagger className="rows">
               {related.map((entry) => (
-                <PostCard key={entry.slug} post={entry} />
+                <PostRow key={entry.slug} post={entry} note={entry.summary} />
               ))}
             </Reveal>
           </section>
@@ -221,7 +170,6 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
       </div>
       {/* After the content, not before: the route's skeleton is measured
           against the first block in `<main>`, and these draw nothing there. */}
-      <PostBar entries={contents} url={url} title={post.title} />
       <ArticleTools target="#post-body" url={url} />
       <ViewCounter slug={post.slug} />
       <PageMotion />

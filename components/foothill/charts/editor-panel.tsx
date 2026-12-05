@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useState } from "react";
 
 import { Bars, Kpi } from "@/components/foothill/charts/boxes";
@@ -47,7 +47,7 @@ export function EditorPanel({ week, year }: { week: EditorRange | null; year: Ed
       </div>
       <p className="sr">{shown.summary}</p>
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={range} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+        <m.div key={range} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
           <div className="kpis k4" aria-hidden="true">
             {shown.kpis.map((kpi) => (
               <Kpi key={kpi.label} {...kpi} />
@@ -63,7 +63,7 @@ export function EditorPanel({ week, year }: { week: EditorRange | null; year: Ed
               <Bars key={bar.title} title={bar.title} entries={bar.entries} />
             ))}
           </div>
-        </motion.div>
+        </m.div>
       </AnimatePresence>
     </section>
   );

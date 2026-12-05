@@ -4,12 +4,29 @@ import Link from "next/link";
 
 import { Icon } from "@/components/foothill/icons";
 import { usePalette } from "@/components/foothill/palette";
+import { PAGE_ICON } from "@/components/foothill/tab-bar";
+import { visibleNavItems } from "@/lib/nav";
 
 /*
  * The pages that say there is no page: an address that leads nowhere, a
  * project or post that is not out yet, and the site itself failing. Each says
  * what happened in plain words and offers the way on -- never a dead end.
  */
+
+/** The pages worth starting from, as ruled entries under the buttons. */
+function Ways() {
+  const items = visibleNavItems().filter((item) => ["/projects", "/blog", "/dashboard"].includes(item.href));
+  return (
+    <nav className="ways" aria-label="Elsewhere on the site">
+      {items.map((item) => (
+        <Link key={item.href} href={item.href}>
+          {item.label}
+          <Icon name={PAGE_ICON[item.href] ?? "file"} />
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 /** Search, from a page that has nothing else to offer. */
 function SearchButton() {
@@ -39,6 +56,7 @@ export function NotHere() {
         </Link>
         <SearchButton />
       </div>
+      <Ways />
     </section>
   );
 }
@@ -64,17 +82,18 @@ export function Unpublished({ kind }: { kind: "project" | "post" }) {
           Home
         </Link>
       </div>
+      <Ways />
     </section>
   );
 }
 
 /**
- * The site failed. Try again is the error boundary's `retry` (Next 16.3+),
- * which re-fetches and re-renders the segment; without one it reloads the page,
- * a fresh request, which is what a database that did not answer needs. The reference
+ * The site failed. Try again reloads the page rather than re-rendering the
+ * segment: the failure this site actually has is a database that did not
+ * answer, and a fresh request is what gives it another chance. The reference
  * is the error's digest, which the server logged with the same value.
  */
-export function Broke({ digest, retry }: { digest?: string; retry?: () => void }) {
+export function Broke({ digest }: { digest?: string }) {
   const when = new Date().toLocaleString("en-US", {
     month: "long",
     day: "2-digit",
@@ -92,7 +111,7 @@ export function Broke({ digest, retry }: { digest?: string; retry?: () => void }
         Nothing you did. The page could not be put together just now; trying again usually works. If it keeps happening, a note helps.
       </p>
       <div className="acts">
-        <button type="button" className="btn" onClick={() => (retry ? retry() : window.location.reload())}>
+        <button type="button" className="btn" onClick={() => window.location.reload()}>
           <Icon name="refresh" />
           Try again
         </button>
@@ -105,6 +124,7 @@ export function Broke({ digest, retry }: { digest?: string; retry?: () => void }
           Tell me
         </Link>
       </div>
+      <Ways />
       <p className="mono mute" style={{ fontSize: 12 }}>
         {digest ? `Reference ${digest} · ` : ""}
         {when} GMT+7

@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 
@@ -72,7 +72,7 @@ export function ContactForm() {
     <span className="ferr-slot">
       <AnimatePresence initial={false}>
         {errors[field] && (
-          <motion.span
+          <m.span
             key={errors[field]}
             id={`error-${field}`}
             className="ferr"
@@ -83,7 +83,7 @@ export function ContactForm() {
           >
             <Icon name="x" size={12} />
             {errors[field]}
-          </motion.span>
+          </m.span>
         )}
       </AnimatePresence>
     </span>
@@ -119,7 +119,7 @@ export function ContactForm() {
     // `initial={false}`: the form the server painted is not hidden and shown again.
     <AnimatePresence mode="wait" initial={false}>
       {sent ? (
-        <motion.div
+        <m.div
           key="sent"
           className="sent"
           initial={{ opacity: 0, y: 12 }}
@@ -144,9 +144,9 @@ export function ContactForm() {
               See the work meanwhile
             </Link>
           </div>
-        </motion.div>
+        </m.div>
       ) : (
-        <motion.form
+        <m.form
           key="form"
           id="contact-form"
           ref={form}
@@ -183,13 +183,13 @@ export function ContactForm() {
             </ActionButton>
             <AnimatePresence>
               {note && (
-                <motion.span key={note} className="meta" role="status" initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
+                <m.span key={note} className="meta" role="status" initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
                   {note}
-                </motion.span>
+                </m.span>
               )}
             </AnimatePresence>
           </div>
-        </motion.form>
+        </m.form>
       )}
     </AnimatePresence>
   );

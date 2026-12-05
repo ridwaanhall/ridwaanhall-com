@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -103,7 +103,7 @@ export function AccountMenu({
 
       <AnimatePresence key={epoch}>
         {open && (
-          <motion.div
+          <m.div
             key="menu"
             id={id}
             ref={panel}
@@ -122,7 +122,7 @@ export function AccountMenu({
               </span>
             </div>
             {children}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>
@@ -131,7 +131,7 @@ export function AccountMenu({
 
 /** A provider's picture, or the initials on a grey disc when there is none. */
 export function Avatar({ name, src, size = 36 }: { name: string; src: string | null; size?: number }) {
-  const box = { width: size, height: size, fontSize: Math.max(12, Math.round(size / 3)) };
+  const box = { width: size, height: size, fontSize: Math.round(size / 3) };
   if (!src)
     return (
       <span className="av" style={box} aria-hidden="true">

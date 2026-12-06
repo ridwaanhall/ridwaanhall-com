@@ -121,9 +121,9 @@ export function Field({
     return (
       <Row field={field} id={id} error={error}>
         <div className="max-h-56 overflow-y-auto rounded-md border border-zinc-800 px-3 py-2.5">
-          <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+          <div className="admin-check-grid">
             {(field.options ?? []).map((option) => (
-              <label key={option.value} className={cn(BOXED_LABEL, "text-sm text-zinc-300")}>
+              <label key={option.value} className="admin-check-label text-sm text-zinc-300">
                 <input
                   type="checkbox"
                   name={name}
@@ -146,9 +146,9 @@ export function Field({
     const chosen = new Set(Array.isArray(value) ? value : []);
     return (
       <Row field={field} id={id} error={error}>
-        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+        <div className="admin-check-grid">
           {(field.choices ?? []).map((choice) => (
-            <label key={choice.value} className={cn(BOXED_LABEL, "text-sm text-zinc-300")}>
+            <label key={choice.value} className="admin-check-label text-sm text-zinc-300">
               <input
                 type="checkbox"
                 name={name}

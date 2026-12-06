@@ -77,13 +77,6 @@ export const historyList: AdminListModel<HistoryRow> = {
     { key: "at", label: "When", sort: adminChange.at, value: (row) => adminDateTime(row.at) },
     { key: "who", label: "Who", sort: adminChange.actorLabel, value: (row) => row.actorLabel },
     { key: "screen", label: "Screen", sort: adminChange.modelKey, value: (row) => screenLabel(row.modelKey) },
-    {
-      key: "record",
-      label: "Record",
-      kind: "code",
-      value: (row) => (row.recordId ? row.recordId.slice(0, 8) : null),
-      href: recordHref,
-    },
     { key: "action", label: "Action", sort: adminChange.action, value: (row) => actionLabel(row.action) },
   ],
   filters: [

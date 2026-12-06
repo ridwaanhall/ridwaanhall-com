@@ -9,6 +9,7 @@ import { MAIN } from "@/components/foothill/layout";
 import { PageMotion } from "@/components/foothill/motion";
 import { monthYearLabel, projectView } from "@/components/foothill/rows";
 import { SectionIndex } from "@/components/foothill/section-index";
+import { StoryClamp } from "@/components/foothill/story-clamp";
 import { Button, Empty, Facts, Heading, Logo, PageHead, Tag, TextLink } from "@/components/foothill/ui";
 import { JsonLdScript } from "@/components/seo/json-ld";
 import { RichText } from "@/components/site/rich-text";
@@ -186,7 +187,9 @@ export default async function AboutPage() {
 
             <section id="story" className="sec" style={{ borderTop: 0, paddingTop: 0 }}>
               <Heading title="Story" note="In my own words." />
-              <RichText html={about.stories_html} className="article" />
+              <StoryClamp>
+                <RichText html={about.stories_html} className="article" />
+              </StoryClamp>
             </section>
 
             <section id="cv" className="sec">

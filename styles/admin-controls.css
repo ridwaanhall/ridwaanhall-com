@@ -351,3 +351,29 @@
         transition: none;
     }
 }
+
+/* A checkbox list gains columns as its box widens, and each label wraps inside
+   its own cell, so a long name never runs into the next column or forces a
+   sideways scroll. The label is as wide as the cell but its box is the hit
+   area, so it stays self-start. */
+.admin-check-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    gap: 0.25rem 1rem;
+}
+
+.admin-check-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    align-self: start;
+    min-width: 0;
+    max-width: 100%;
+    width: fit-content;
+    overflow-wrap: anywhere;
+}
+
+.admin-check-label > .admin-check {
+    flex: none;
+    margin-top: 0.2em;
+}

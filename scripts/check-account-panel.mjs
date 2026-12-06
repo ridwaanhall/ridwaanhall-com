@@ -17,11 +17,9 @@
  * - **Signed out it is a plain link, and stays one.** That is what most readers
  *   get and the only control here that works with no script, so its shape is
  *   measured rather than merely found.
- * - **The panel is rendered twice per request** -- once in the bar from `lg`
- *   up, once in the full-screen menu below it -- from one element created in
- *   the layout. Both are in the DOM at every width; at most one is visible. A
- *   count of elements would pass while the wrong one showed, so these measure
- *   visibility.
+ * - **The panel lives in the top bar only, at every width.** The More sheet
+ *   carries no copy, so a count of visible sign-in links is 1 with the sheet
+ *   shut and still 1 with it open. These measure visibility, not elements.
  * - **`/sign-in` must work before hydration.** Both provider buttons are real
  *   forms posting a server action, and this reads the server body to prove it
  *   rather than the hydrated DOM, which would pass either way.
@@ -177,19 +175,18 @@ const expanded = (page) => page.locator(SHOWN(TRIGGER)).first().getAttribute("ar
     `${signedOutLink.width}px wide, ${signedOutLink.slack}px of it not text; ${signedOutLink.shape}`,
   );
 
-  // The More sheet's copy, at a width where the bar no longer carries it.
+  // At a phone's width the bar still carries the link and the More sheet adds none.
   await page.setViewportSize({ width: 375, height: 800 });
   await page.reload({ waitUntil: "load" });
-  // Nothing to wait *for* here -- the assertion is that neither copy shows --
-  // so wait for the panel to have streamed in at all before measuring.
+  // Wait for the panel to have streamed in at all before measuring.
   await page.waitForSelector(SIGN_IN, { state: "attached", timeout: 20000 });
   const shut = await visible(page, SIGN_IN);
   await page.click("button[aria-controls='fh-more']");
   await page.waitForTimeout(600);
   const open = await visible(page, SIGN_IN);
   check(
-    "signed out at 375px: reachable through the menu and only there",
-    shut.shown === 0 && open.shown === 1,
+    "signed out at 375px: the sign-in link is in the bar and the More sheet adds no copy",
+    shut.shown === 1 && open.shown === 1,
     `${shut.shown} shut -> ${open.shown} open`,
   );
   await context.close();

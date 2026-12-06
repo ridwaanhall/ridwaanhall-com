@@ -25,8 +25,3 @@ export function ScreenHead({
     </header>
   );
 }
-
-/** A database key shown under a title: selectable, quiet, never wrapped mid-word. */
-export function KeyChip({ children }: { children: React.ReactNode }) {
-  return <code className="fh-mono rounded-md bg-zinc-900 px-1.5 py-0.5 text-[12px] break-all text-zinc-500">{children}</code>;
-}

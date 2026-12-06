@@ -230,6 +230,7 @@ export type EducationRow = {
   years: string | null;
   dateStart: string | null;
   isLast: boolean;
+  position: number;
 };
 
 const educationOrganization = organizationName(education.organizationId);
@@ -245,6 +246,7 @@ export const educationList: AdminListModel<EducationRow> = {
     years: education.years,
     dateStart: education.dateStart,
     isLast: education.isLast,
+    position: education.position,
   },
   columns: [
     { key: "degree", label: "Degree", sort: education.degree, value: (row) => row.degree },
@@ -271,24 +273,14 @@ export const educationList: AdminListModel<EducationRow> = {
       sort: education.isLast,
       value: (row) => row.isLast,
     },
-    // `ordering = ["id"]` on the model, and `id` is not in `list_display`, so
-    // the ordering had nothing to hang off. Naming it in `defaultSort` alone
-    // would leave the list unsortable by the very thing it is sorted by, so it
-    // gets a column of its own.
-    //
-    // `code`, not `number`: this key is a uuid. As a number it was right
-    // aligned, tabular and -- the part that showed -- `whitespace-nowrap`, so
-    // 36 unbreakable characters set the table's minimum width all by
-    // themselves and the changelist scrolled sideways inside its own box on a
-    // 1024px screen. The kind is a leftover from the serial keys.
-    { key: "id", label: "#", kind: "code", sort: education.id, value: (row) => row.id },
+    { key: "sort_order", label: "Order", kind: "number", sort: education.position, value: (row) => row.position },
   ],
   filters: [{ key: "is_last", label: "Latest", kind: "boolean", column: education.isLast }],
   search: {
     fields: [education.degree, educationOrganization],
     placeholder: "Search degree or organization",
   },
-  defaultSort: { key: "id", dir: "asc" },
+  defaultSort: { key: "sort_order", dir: "asc" },
   rowId: (row) => row.id,
 };
 
@@ -477,6 +469,7 @@ export type ApplicationRow = {
   status: string;
   employmentType: string;
   locationType: string;
+  salaryRange: string;
 };
 
 export const applicationList: AdminListModel<ApplicationRow> = {
@@ -490,6 +483,7 @@ export const applicationList: AdminListModel<ApplicationRow> = {
     status: applicationStatus,
     employmentType: applicationEmployment,
     locationType: applicationMode,
+    salaryRange: application.salaryRange,
   },
   columns: [
     {
@@ -514,8 +508,7 @@ export const applicationList: AdminListModel<ApplicationRow> = {
       sort: applicationMode,
       value: (row) => row.locationType,
     },
-    // A uuid, so `code` rather than `number` -- see the note on education's.
-    { key: "id", label: "#", kind: "code", sort: application.id, value: (row) => row.id },
+    { key: "salary_range", label: "Salary range", kind: "muted", sort: application.salaryRange, value: (row) => row.salaryRange },
   ],
   filters: [
     {
@@ -544,9 +537,9 @@ export const applicationList: AdminListModel<ApplicationRow> = {
     fields: [applicationOrg, application.title],
     placeholder: "Search company or position",
   },
-  // `ordering = ["-id"]` -- most recently applied first. There is no date column
-  // on this model, so the id is the only thing that carries the sequence.
-  defaultSort: { key: "id", dir: "desc" },
+  // No date or position column carries a sequence, and a uuid sorts as nothing,
+  // so the list opens alphabetically by company.
+  defaultSort: { key: "company_name", dir: "asc" },
   rowId: (row) => row.id,
 };
 

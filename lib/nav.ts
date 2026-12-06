@@ -21,13 +21,17 @@ export type NavItem = {
  * palette -- not three hand-maintained copies of the same seven links. The
  * labels name what a reader finds there (work, writing) rather than the
  * route; the hrefs are the routes and do not move.
+ *
+ * The order follows what readers open most (Cloudflare Web Analytics, 30 days
+ * to 2026-12-06: Work, Home, Writing, then Dashboard ahead of About), with
+ * Contact kept last as the closing call to action.
  */
 export const NAV_ITEMS: NavItem[] = [
   { label: "Home", href: "/" },
   { label: "Work", href: "/projects", matchNested: true },
   { label: "Writing", href: "/blog", matchNested: true },
-  { label: "About", href: "/about" },
   { label: "Dashboard", href: "/dashboard" },
+  { label: "About", href: "/about" },
   { label: "Guestbook", href: "/guestbook", requiresGuestbook: true },
   { label: "Contact", href: "/contact" },
 ];

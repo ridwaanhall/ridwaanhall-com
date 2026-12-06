@@ -409,14 +409,17 @@ runs the `team-discussion` skill:
 A small request is still discussed, just briefly. Skipping the team is a
 departure from this rule, so if it ever happens, say so in the report.
 
-**Think in Opus, act in Sonnet.** Every agent pins `model: claude-sonnet-5-5`
-and a default `effort` in its frontmatter, so delegation runs on Sonnet 5.5
-unless the manager escalates one task to Opus 5.5 (`model: "opus"`) for a
-listed trigger: cross-area design, auth/RLS/schema/live writes, unknown-cause
-debugging, or a second failed review. Never an older model version. The main
-session spends its Opus on decisions and on briefs complete enough for Sonnet
-to succeed first time. The triggers, effort levels and what a brief must carry
-are in step 0 of the `team-discussion` skill.
+**Match the model to the task: Haiku, Sonnet or Opus, all 5.5.** Every agent
+pins `model: claude-sonnet-5-5` and a default `effort` in its frontmatter, so a
+plain delegation runs on Sonnet 5.5. The manager steps one call **down** to
+Haiku 5.5 (`model: "haiku"`) when the task is easier than an ordinary build --
+a one-line or copy change, a lookup, a rename, running a named check and
+reporting it -- and **up** to Opus 5.5 (`model: "opus"`) when it is harder: cross-area design,
+auth/RLS/schema/live writes, unknown-cause debugging, or a second failed
+review. Only the 5.5 versions, never an older one. The main session spends its
+Opus on decisions and on briefs complete enough for the chosen model to succeed
+first time. The tiers, triggers, effort levels and what a brief must carry are
+in step 0 of the `team-discussion` skill.
 
 **UI checks run only when UI code changes.** `verify-change` names the UI paths;
 a diff that touches none of them (docs, scripts, schema, server logic) skips

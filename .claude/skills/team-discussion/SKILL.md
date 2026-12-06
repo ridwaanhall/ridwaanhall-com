@@ -12,17 +12,26 @@ file should be fixed.
 The main session is the **engineering manager**. It coordinates; the agents in
 `.claude/agents/` hold the expertise and do the building.
 
-## 0. Model and effort: think in Opus, act in Sonnet
+## 0. Model and effort: Haiku, Sonnet or Opus, all 5.5
 
 The owner's rule, to keep usage low: the main session runs on **Opus 5.5**
 and does the thinking (discussion synthesis, decisions, briefs, coaching);
-the agents do the reading, building and checking on **Sonnet 5.5**. Never an
-older version: no Opus 5, no Sonnet 5.
+each delegated task runs on the cheapest model that will get it right first
+time. Only the 5.5 versions: **Haiku 5.5, Sonnet 5.5, Opus 5.5**. Never an
+older version.
 
-- **Default.** Every agent's frontmatter pins `model: claude-sonnet-5-5` and a
-  default `effort`, so a plain delegation is already Sonnet 5.5. Do not pass
-  `model` unless escalating.
-- **Escalate to Opus 5.5** by passing `model: "opus"` on that one call (the
+- **Default: Sonnet 5.5.** Every agent's frontmatter pins
+  `model: claude-sonnet-5-5` and a default `effort`, so a plain delegation is
+  already Sonnet 5.5. Ordinary builds, reviews and discussion stay here; do
+  not pass `model`.
+- **Step down to Haiku 5.5** by passing `model: "haiku"` on that call when the
+  task is easier than an ordinary build:
+  - a one-line or copy change whose file and wording are already decided;
+  - a lookup or inventory ("which files use X", "list the columns of Y");
+  - running named checks and reporting pass/fail, with no diagnosis expected;
+  - a commit or push whose message and files are already decided.
+  If a Haiku attempt fails, rerun it on Sonnet; do not retry on Haiku.
+- **Step up to Opus 5.5** by passing `model: "opus"` on that one call (the
   main session is Opus 5.5, so the alias resolves to it). Escalate when:
   - the design spans two or more areas (schema, descriptor and UI together);
   - it touches auth, grants, RLS, `proxy.ts`, CSP or sanitising;
@@ -31,10 +40,10 @@ older version: no Opus 5, no Sonnet 5.
   - a Sonnet attempt failed review twice (escalate, do not try a third time);
   - it is the final review behind a security-sensitive change.
 - **Effort**, passed per call when it differs from the agent's default:
-  `low` for discussion, verification runs and commits; `medium` for ordinary
+  `low` for discussion, verification runs, commits and every Haiku call; `medium` for ordinary
   builds and reviews; `high` for Opus work (security review, schema or
   live-DB work, unknown-cause debugging). `xhigh`/`max` only on the owner's word.
-- **Briefs are where Opus earns its cost.** A Sonnet agent succeeds first time
+- **Briefs are where Opus earns its cost.** An agent succeeds first time
   when the brief carries: the goal and the decisions already made (so it does
   not reopen them); the exact files to touch and the files that are off
   limits; the traps that apply, one line each from the `CLAUDE.md` files; the

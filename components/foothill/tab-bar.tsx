@@ -41,7 +41,7 @@ const here = (item: Pick<NavItem, "href" | "matchNested">, pathname: string) =>
  * The sheet that More opens takes what the bar has no room for, from the same
  * `visibleNavItems` the dock reads, so a page switched off appears in neither.
  */
-export function TabBar({ about, account, pathname }: { about: AboutData; account: React.ReactNode; pathname: string }) {
+export function TabBar({ about, pathname }: { about: AboutData; pathname: string }) {
   const [open, setOpen] = useState(false);
   const [openAt, setOpenAt] = useState(pathname);
 
@@ -133,7 +133,6 @@ export function TabBar({ about, account, pathname }: { about: AboutData; account
                 })}
               </nav>
               <div className="more-foot">
-                <div className="more-acct">{account}</div>
                 <div className="row-meta">
                   <Link className="ul" href="/privacy-policy">
                     Privacy

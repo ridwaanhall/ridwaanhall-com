@@ -32,13 +32,13 @@ const DONATE_ICON: Record<string, IconName> = {
 };
 
 const SITE_LINKS = [
-  ["/openhire", "Open-hire"],
-  ["/dashboard", "Dashboard"],
-  ["/guestbook", "Guestbook"],
-  ["/patch-notes", "Patch notes"],
-  ["/privacy-policy", "Privacy"],
-  ["/terms", "Terms"],
-] as const;
+  ["/openhire", "Open-hire", "briefcase"],
+  ["/dashboard", "Dashboard", "chart"],
+  ["/guestbook", "Guestbook", "msg"],
+  ["/patch-notes", "Patch notes", "layers"],
+  ["/privacy-policy", "Privacy", "eye"],
+  ["/terms", "Terms", "doc"],
+] as const satisfies readonly (readonly [string, string, IconName])[];
 
 /**
  * The foot of every page: an invitation to write, where else he is, how to
@@ -133,9 +133,10 @@ export function Footer({
                   while neither profile is open, and the guestbook can be off. */}
               {SITE_LINKS.filter(
                 ([href]) => (href !== "/openhire" || hasOpenhire(about)) && (href !== "/guestbook" || GUESTBOOK_ENABLED),
-              ).map(([href, label]) => (
+              ).map(([href, label, icon]) => (
                 <li key={href}>
                   <Link href={href}>
+                    <Icon name={icon} />
                     <Roll>{label}</Roll>
                   </Link>
                 </li>

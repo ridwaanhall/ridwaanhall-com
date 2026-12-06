@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { BackIcon } from "@/components/admin/admin-icons";
 import { ROW_LINK } from "@/components/admin/control-classes";
 import { NothingHere } from "@/components/admin/nothing-here";
-import { KeyChip, ScreenHead } from "@/components/admin/screen-head";
+import { ScreenHead } from "@/components/admin/screen-head";
 import { adminDateTime } from "@/lib/admin/format";
 import { changeRows } from "@/lib/admin/history-view";
 import { actionLabel, recordHref, screenLabel } from "@/lib/admin/models/history";
@@ -75,14 +75,6 @@ export default async function AdminHistoryRecordPage({ params }: PageProps<"/adm
           <>
             {adminDateTime(row.at)}
             <span>by {row.actorLabel || "an unnamed account"}</span>
-            {row.recordId &&
-              (href ? (
-                <Link href={href as Route} className="underline-offset-2 hover:text-indigo-400 hover:underline">
-                  <KeyChip>{row.recordId}</KeyChip>
-                </Link>
-              ) : (
-                <KeyChip>{row.recordId}</KeyChip>
-              ))}
           </>
         }
       />

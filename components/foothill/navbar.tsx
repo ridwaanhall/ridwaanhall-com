@@ -88,7 +88,7 @@ function NavbarAt({ about, account, pathname }: { about: AboutData; account: Rea
         </div>
         <m.div className="progress" style={{ scaleX: progress }} aria-hidden="true" />
       </header>
-      <TabBar about={about} account={account} pathname={pathname} />
+      <TabBar about={about} pathname={pathname} />
     </>
   );
 }

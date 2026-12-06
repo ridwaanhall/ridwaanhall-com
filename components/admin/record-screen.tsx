@@ -15,7 +15,7 @@ import { adminPath, type AdminEntry } from "@/lib/admin/registry";
 import { permits } from "@/lib/auth/permissions";
 import { requireStaff } from "@/lib/auth/staff";
 import { ROW_LINK } from "@/components/admin/control-classes";
-import { KeyChip, ScreenHead } from "@/components/admin/screen-head";
+import { ScreenHead } from "@/components/admin/screen-head";
 
 /**
  * One record: the change form for it.
@@ -79,7 +79,7 @@ export async function RecordScreen({ entry, id }: { entry: AdminEntry; id: strin
     return (
       <>
         <Crumb label={entry.labelPlural} href={adminPath(entry) as Route} />
-        <Heading title={label} type={entry.label} id={recordId} />
+        <Heading title={label} type={entry.label} />
         <RecordForm
           modelKey={entry.key}
           id={recordId}
@@ -118,24 +118,6 @@ function Crumb({ label, href }: { label: string; href: Route }) {
   );
 }
 
-/**
- * The record, named.
- *
- * The key is set in code and allowed to wrap. It is a uuid -- 36 characters
- * that mean nothing to read but are the thing you copy when a harness or a
- * query needs this exact row, so it is worth being able to select cleanly and
- * not worth the width of a line of prose.
- */
-function Heading({ title, type, id }: { title: string; type: string; id: string }) {
-  return (
-    <ScreenHead
-      title={title}
-      meta={
-        <>
-          {type}
-          <KeyChip>{id}</KeyChip>
-        </>
-      }
-    />
-  );
+function Heading({ title, type }: { title: string; type: string }) {
+  return <ScreenHead title={title} meta={type} />;
 }

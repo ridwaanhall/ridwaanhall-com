@@ -317,7 +317,6 @@
 }
 .admin-page {
   width: 100%;
-  max-width: 1240px;
   padding: 24px 16px 96px;
 }
 @media (min-width: 768px) {

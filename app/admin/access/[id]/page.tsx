@@ -22,7 +22,7 @@ import { account, adminAccess } from "@/lib/db/app-schema";
 import { isUuid } from "@/lib/utils/uuid";
 import { eq } from "drizzle-orm";
 import { ROW_LINK } from "@/components/admin/control-classes";
-import { KeyChip, ScreenHead } from "@/components/admin/screen-head";
+import { ScreenHead } from "@/components/admin/screen-head";
 
 /**
  * One account's role and grants.
@@ -151,12 +151,7 @@ export default async function AdminAccessRecordPage({
       <div>
         <ScreenHead
           title={target.username}
-          meta={
-            <>
-              {fullName || target.email || "Account"}
-              <KeyChip>{target.id}</KeyChip>
-            </>
-          }
+          meta={fullName || target.email || "Account"}
         />
         {/*
           There is no "not staff" banner beside this one any more: the list this

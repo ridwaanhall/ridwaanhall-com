@@ -32,7 +32,7 @@
     "sanitize-html": "^2.18.2",
     "server-only": "^0.0.1",
     "sonner": "^2.0.8",
-    "tailwind-merge": "^3.7.2",
+    "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -45,7 +45,7 @@
     "dotenv": "^18.0.10",
     "eslint": "^10",
     "eslint-config-next": "16.4.6",
-    "playwright": "^1.65.1",
+    "playwright": "^1.65.2",
     "postcss": "^8.5.34",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",

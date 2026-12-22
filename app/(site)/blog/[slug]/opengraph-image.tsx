@@ -12,6 +12,11 @@ export const alt = "Ridwan Halim";
 export const size = OG_SIZE;
 export const contentType = "image/png";
 
+/** The published posts only, from the page's own read, so each share image is prerendered rather than drawn per request. */
+export async function generateStaticParams() {
+  return (await getBlogs()).map(({ slug }) => ({ slug }));
+}
+
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const item = findBySlug(await getBlogs(), slug);

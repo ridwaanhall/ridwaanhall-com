@@ -1,12 +1,13 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
+import { cacheLife, cacheTag } from "next/cache";
 
 import { getUserProfiles } from "@/lib/auth/profile";
 import {
-  canDeleteComment,
   type CommentNode,
   type CommentSection,
   type CommentTargetLabel,
 } from "@/lib/data/comment-shapes";
+import { commentsTag, TAGS } from "@/lib/data/tags";
 import { db } from "@/lib/db/client";
 import { comment } from "@/lib/db/app-schema";
 
@@ -17,12 +18,19 @@ import { comment } from "@/lib/db/app-schema";
  * BlogComment/ProjectComment pair duplicating the query, the actions and the
  * markup as well as the rows.
  *
- * **Deliberately not cached.** Every other read on the site goes through `use
- * cache`, and this one must not: the cached blog and project payloads are what
- * the busiest pages are built from, so tying comments to them would make every
- * comment posted force a full rebuild from Supabase. It is a single indexed
- * lookup on `(target_kind, target_id, created_at)` instead, which is the index
- * `drizzle/0000_init.sql` declares for exactly this.
+ * **Cached, and independent of the viewer.** A section carries no per-reader
+ * state (no `canDelete`; the client decides that from `canDeleteComment` and
+ * `/api/viewer`), which is what lets a post's page prerender instead of being
+ * dynamic for reading the session. It is tagged per target, so a comment on one
+ * post rebuilds that post's section only, plus the global `comments` tag for
+ * writes that cannot name a target.
+ *
+ * What it cannot see: a provider's display name and avatar live on
+ * `account_identity.extra`, refreshed by a sign-in in the Auth.js route -- not a
+ * server action, and a sign-in is not worth purging every thread. A renamed
+ * reader shows their old name until `cacheLife` runs out (or any comment
+ * write on that post). A username or role change made in the admin expires the
+ * global tag.
  */
 
 /**
@@ -46,12 +54,29 @@ export type Database = Pick<typeof db, "select" | "insert" | "update" | "delete"
 export async function getCommentSection({
   label,
   targetId,
-  viewer,
+}: {
+  label: CommentTargetLabel;
+  targetId: string;
+}): Promise<CommentSection> {
+  "use cache";
+  cacheTag(TAGS.comments, commentsTag(label, targetId));
+  cacheLife("days");
+
+  return readCommentSection({ label, targetId });
+}
+
+/**
+ * The uncached read behind `getCommentSection`, taking the connection so
+ * `scripts/check-comments.mjs` can drive it inside a transaction it rolls back
+ * (a database handle cannot be an argument of a cached function).
+ */
+export async function readCommentSection({
+  label,
+  targetId,
   database = db,
 }: {
   label: CommentTargetLabel;
   targetId: string;
-  viewer: { userId: string; moderate: boolean } | null;
   database?: Database;
 }): Promise<CommentSection> {
   const rows = await database
@@ -92,7 +117,6 @@ export async function getCommentSection({
       isDeleted: row.isDeleted,
       createdAt: row.createdAt,
       replies: [],
-      canDelete: canDeleteComment({ userId: row.userId, isDeleted: row.isDeleted }, viewer),
     };
   };
 

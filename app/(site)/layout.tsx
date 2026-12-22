@@ -1,9 +1,8 @@
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 
 import { Footer } from "@/components/foothill/footer";
 import { SiteShell } from "@/components/foothill/site-shell";
-import { AccountPanel, AccountPanelSkeleton } from "@/components/layout/account-panel";
+import { AccountPanel } from "@/components/layout/account-panel";
 import { getAboutData } from "@/lib/data/about";
 import { getHiringData, getOpenToWorkData } from "@/lib/data/openhire";
 import { getImageSettings } from "@/lib/data/site-settings";
@@ -15,10 +14,9 @@ import { getImageSettings } from "@/lib/data/site-settings";
  * fetching it: several places need it per request, and the layout is the one
  * place that renders for all of them.
  *
- * The account panel is the one thing here that depends on who is asking, so it
- * arrives as an already-suspended element rather than as a flag: this layout
- * stays fully cacheable and the panel streams into the shell. Awaiting the
- * session here instead would make every page on the site dynamic.
+ * The account panel is the one thing here that depends on who is asking, and
+ * it asks in the browser: awaiting the session here would make every page on
+ * the site dynamic.
  *
  * The key is there because the navbar renders this element in two places --
  * the bar and the mobile menu -- each inside a children array, and React
@@ -35,11 +33,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     <SiteShell
       about={about}
       images={images}
-      account={
-        <Suspense key="account-panel" fallback={<AccountPanelSkeleton />}>
-          <AccountPanel />
-        </Suspense>
-      }
+      account={<AccountPanel key="account-panel" />}
       footer={
         <Footer
           about={about}

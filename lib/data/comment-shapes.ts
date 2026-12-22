@@ -51,8 +51,6 @@ export type CommentNode = CommentAuthor & {
   isDeleted: boolean;
   createdAt: string;
   replies: CommentNode[];
-  /** Whether the current viewer may delete it; decided on the server. */
-  canDelete: boolean;
 };
 
 export type CommentSection = {

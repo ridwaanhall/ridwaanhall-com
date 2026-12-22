@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 
 import { AccountMenu } from "@/components/foothill/account-menu";
@@ -5,22 +7,22 @@ import { Icon } from "@/components/foothill/icons";
 import { Roll } from "@/components/foothill/roll";
 import { SignOutButton } from "@/components/sign-out-button";
 import { signOutHere } from "@/lib/actions/auth";
-import { getStaffUser } from "@/lib/auth/staff";
-import { getViewer } from "@/lib/auth/viewer";
+import { forgetViewer, useViewer } from "@/components/layout/viewer";
 import { GUESTBOOK_ENABLED } from "@/lib/nav";
 
 /**
  * Who is signed in, in the site's chrome.
  *
- * The only part of the shell that depends on who is asking, so the layout
- * renders it inside a `<Suspense>` and the rest of every page stays static.
- * Signed out it is a link to `/sign-in`; signed in it is the avatar and its
- * menu, with the admin offered only to an account `getStaffUser` accepts --
- * asked of the database, never of the session token.
+ * Asked of `/api/viewer` in the browser rather than of the session on the
+ * server, because reading the session makes every page that renders it
+ * dynamic. Signed out it is a link to `/sign-in`; signed in it is the avatar
+ * and its menu, with the admin offered only to an account the endpoint reports
+ * as staff -- which it asked of the database, never of the session token.
  */
-export async function AccountPanel() {
-  const viewer = await getViewer();
-  const staff = viewer ? await getStaffUser() : null;
+export function AccountPanel() {
+  const viewer = useViewer();
+
+  if (viewer === undefined) return <AccountPanelSkeleton />;
 
   if (!viewer) {
     return (
@@ -38,7 +40,7 @@ export async function AccountPanel() {
           Your messages
         </Link>
       )}
-      {staff && (
+      {viewer.staff && (
         <Link role="menuitem" href="/admin">
           <Icon name="layers" />
           Admin
@@ -48,8 +50,11 @@ export async function AccountPanel() {
           change, and a `GET` that ends a session is reachable by a prefetch. */}
       <form
         action={async () => {
-          "use server";
-          await signOutHere("/");
+          try {
+            await signOutHere("/");
+          } finally {
+            forgetViewer();
+          }
         }}
       >
         <SignOutButton

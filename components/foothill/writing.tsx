@@ -10,6 +10,7 @@ import { FilterBar, FilterGroup, type ActiveFilter } from "@/components/foothill
 import { Icon } from "@/components/foothill/icons";
 import type { PostView } from "@/components/foothill/rows";
 import { Empty } from "@/components/foothill/ui";
+import { useTextMatches } from "@/components/foothill/use-text-matches";
 import { resolveCategoryParam } from "@/lib/site/category-param";
 import { DEFAULT_WRITING_FILTERS, searchToWritingFilters, sortPosts, writingFiltersToSearch, type WritingFilters } from "@/lib/site/writing-filters";
 
@@ -23,32 +24,35 @@ const matches = (post: PostView, q: string) =>
   [post.title, post.summary, post.category, ...post.tags].join(" ").toLowerCase().includes(q.toLowerCase());
 
 /**
+ * The index with the address applied. Reading the address is what makes a page
+ * dynamic, so the page prerenders `WritingList` with no filters as the
+ * fallback of the boundary around this, and a crawler is sent every row.
+ */
+export function WritingIndex({ posts }: { posts: PostView[] }) {
+  return <WritingList posts={posts} params={useSearchParams()} />;
+}
+
+/** The unfiltered index: what the page prerenders while the address is unread. */
+export function WritingUnfiltered({ posts }: { posts: PostView[] }) {
+  return <WritingList posts={posts} params={new URLSearchParams()} />;
+}
+
+/**
  * Every post, with a search, a filter by topic, four orders and two layouts.
  *
  * The filters are written to the address as they change (with
- * `history.replaceState`, so back still means the page before) and read back
- * by the server on arrival, so a filtered list is a link. `serverMatches` is
- * the server's own answer for `?q=`, which reads each body as well as the
- * fields here.
+ * `history.replaceState`, so back still means the page before) and read from
+ * it on arrival, so a filtered list is a link. A search matches title,
+ * summary, topic and tags at once, and adds the posts whose full text the
+ * server finds it in.
  */
-export function WritingIndex({
-  posts,
-  initial,
-  serverMatches,
-}: {
-  posts: PostView[];
-  initial: WritingFilters;
-  serverMatches: string[] | null;
-}) {
-  const [filters, setFilters] = useState(() => withTopicSlug(initial, posts));
+export function WritingList({ posts, params }: { posts: PostView[]; params: URLSearchParams }) {
+  const [filters, setFilters] = useState(() => withTopicSlug(searchToWritingFilters(params), posts));
   // Next keeps a visited route mounted in a hidden Activity, so a link to
   // /blog?q=X re-shows this instance with its old state, and the replaceState
   // effect below then rewrote the address back, erasing the query. So the
-  // address is read again whenever it is not the one last seen, and `serverQ`
-  // is the query `serverMatches` was computed for (null once stale).
-  const params = useSearchParams();
+  // address is read again whenever it is not the one last seen.
   const [seen, setSeen] = useState(() => params.toString());
-  const [serverQ, setServerQ] = useState<string | null>(initial.q);
   // Our own replaceState comes back here as an address change, later than the
   // keystroke that made it. Every address a change here will write is remembered (in `set`, where setting state is allowed) and
   // skipped (only `seen` moves), so neither a normalised field, like a trimmed q,
@@ -60,9 +64,7 @@ export function WritingIndex({
     setSeen(search);
     if (wrote.includes(search)) setWrote(wrote.filter((entry) => entry !== search));
     else {
-      const next = withTopicSlug(searchToWritingFilters(params), posts);
-      if (next.q !== filters.q && next.q !== serverQ) setServerQ(null);
-      setFilters(next);
+      setFilters(withTopicSlug(searchToWritingFilters(params), posts));
     }
   }
   const set = (patch: Partial<WritingFilters>) => {
@@ -88,12 +90,13 @@ export function WritingIndex({
     return [...counts.entries()].map(([slug, count]) => [slug, labels.get(slug) ?? slug, count] as [string, string, number]);
   }, [posts]);
 
-  const fromServer = serverMatches && filters.q === serverQ ? new Set(serverMatches) : null;
+  const text = useTextMatches("/api/blog", filters.q);
+
   const rows = sortPosts(
     posts.filter(
       (post) =>
         (!filters.topic || post.categorySlug === filters.topic) &&
-        (!filters.q || (fromServer ? fromServer.has(post.slug) : matches(post, filters.q))),
+        (!filters.q || matches(post, filters.q) || text.slugs.has(post.slug)),
     ),
     filters.sort,
   );
@@ -196,7 +199,7 @@ export function WritingIndex({
           </AnimatePresence>
         </m.div>
       </LayoutGroup>
-      {!rows.length && (
+      {!rows.length && !text.pending && (
         <div style={{ marginTop: 16 }}>
           <Empty
             icon="search"

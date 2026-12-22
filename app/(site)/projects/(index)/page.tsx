@@ -5,18 +5,14 @@ import { Suspense } from "react";
 import { MAIN } from "@/components/foothill/layout";
 import { PageMotion } from "@/components/foothill/motion";
 import { projectView } from "@/components/foothill/rows";
-import { CardsSkeleton, FilterBarSkeleton, InlineSkeleton } from "@/components/foothill/skeleton";
 import { PageHead } from "@/components/foothill/ui";
-import { WorkExplorer } from "@/components/foothill/work";
+import { WorkExplorer, WorkUnfiltered } from "@/components/foothill/work";
 import { JsonLdScript } from "@/components/seo/json-ld";
 import { getAboutData } from "@/lib/data/about";
-import { getProjects, getProjectStatuses, searchProjects, sortProjects, type Project } from "@/lib/data/content";
+import { getProjects, getProjectStatuses, sortProjects } from "@/lib/data/content";
 import { projectsListSeo } from "@/lib/seo/data";
 import { buildMetadata } from "@/lib/seo/metadata";
 import { projectsListSchemas } from "@/lib/seo/schemas-for-page";
-import { parseFilters } from "@/lib/site/work-filters";
-
-type WorkParams = Promise<Record<string, string | string[] | undefined>>;
 
 export async function generateMetadata(): Promise<Metadata> {
   const [about, projects] = await Promise.all([getAboutData(), getProjects()]);
@@ -24,24 +20,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildMetadata(projectsListSeo(sortProjects(projects)), about);
 }
 
-/** The request-dependent half: reading the address makes this part dynamic. */
-async function Explorer({ projects, searchParams }: { projects: Project[]; searchParams: WorkParams }) {
-  const [initial, statuses] = await Promise.all([searchParams.then(parseFilters), getProjectStatuses()]);
-  return (
-    <WorkExplorer
-      projects={projects.map(projectView)}
-      statuses={statuses}
-      initial={initial}
-      serverMatches={initial.q ? searchProjects(projects, initial.q).map((project) => project.slug) : null}
-    />
-  );
-}
-
-export default async function ProjectsPage({ searchParams }: { searchParams: WorkParams }) {
-  const [about, all] = await Promise.all([getAboutData(), getProjects()]);
+export default async function ProjectsPage() {
+  const [about, all, statuses] = await Promise.all([getAboutData(), getProjects(), getProjectStatuses()]);
   if (!about) return null;
 
   const sorted = sortProjects(all);
+  const views = sorted.map(projectView);
   const newest = [...sorted].sort((a, b) => (b.created_at?.getTime() ?? 0) - (a.created_at?.getTime() ?? 0))[0];
 
   return (
@@ -72,15 +56,11 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Wor
           {/* The cards are titled at the third level, so the list needs a
               second-level heading above them for the outline not to skip. */}
           <h2 className="sr">All projects</h2>
-          <Suspense
-            fallback={
-              <InlineSkeleton label="Loading the projects">
-                <FilterBarSkeleton sort={200} view={108} />
-                <CardsSkeleton count={6} />
-              </InlineSkeleton>
-            }
-          >
-            <Explorer projects={sorted} searchParams={searchParams} />
+          {/* The address is read in the browser, so the page itself stays
+              static; what is prerendered, and what a crawler reads, is every
+              card. */}
+          <Suspense fallback={<WorkUnfiltered projects={views} statuses={statuses} />}>
+            <WorkExplorer projects={views} statuses={statuses} />
           </Suspense>
         </section>
       </div>

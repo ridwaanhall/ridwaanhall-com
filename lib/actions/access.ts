@@ -1,8 +1,9 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 
+import { TAGS } from "@/lib/data/tags";
 import { grantableEntries, withImpliedView, type Grant } from "@/lib/auth/permissions";
 import { grantFromRow, grantRowSelect } from "@/lib/auth/grants";
 import { getStaffUser } from "@/lib/auth/staff";
@@ -217,6 +218,9 @@ export async function saveAccess(
    */
   revalidatePath("/admin/access");
   revalidatePath(`/admin/access/${accountId}`);
+  // The one thing here a reader sees: the role badge beside a comment's author
+  // (saving can set or clear `is_superuser`).
+  updateTag(TAGS.comments);
 
   if (isSuperuser) return { ok: true, notice: "Saved. This account has full access." };
 

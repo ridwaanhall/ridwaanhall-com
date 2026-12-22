@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,10 +13,19 @@ import { join } from "node:path";
  * keeps its own cover image instead; these are for the pages that have none.
  *
  * The faces are read from files in `node_modules`, which `ImageResponse`
- * needs as bytes -- `next/font` produces CSS, not a file it can take. Cached
- * with the route: the card is generated once and served as a static image.
+ * needs as bytes -- `next/font` produces CSS, not a file it can take. The read
+ * sits in a `"use cache"` scope because an uncached file read ends a route's
+ * prerender, which made every share image a per-request function call. The
+ * files change only with a deploy, hence `max`. Base64, so the entry is a
+ * plain string.
  */
-const font = (pkg: string, file: string) => readFile(join(process.cwd(), "node_modules/@fontsource", pkg, "files", file));
+async function fontBase64(pkg: string, file: string): Promise<string> {
+  "use cache";
+  cacheLife("max");
+  return (await readFile(join(process.cwd(), "node_modules/@fontsource", pkg, "files", file))).toString("base64");
+}
+
+const font = async (pkg: string, file: string) => Buffer.from(await fontBase64(pkg, file), "base64");
 
 export const OG_SIZE = { width: 1200, height: 630 };
 

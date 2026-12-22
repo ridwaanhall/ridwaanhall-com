@@ -29,6 +29,13 @@ export const TAGS = {
   settings: "settings",
   patchNotes: "patchNotes",
   /*
+   * Every comment section at once. Each section is also tagged by its own target
+   * (`commentsTag`), which is what a post, reply or delete expires; this one is
+   * for writes that cannot say which sections they touch -- an admin edit, a
+   * deleted or renamed account, a backup restore.
+   */
+  comments: "comments",
+  /*
    * Not a table: every WakaTime read, which is fetched rather than queried.
    * Nothing in `MODEL_TAGS` expires it and no write here changes it; it is
    * listed so the reads name one constant rather than four copies of a string.
@@ -37,6 +44,15 @@ export const TAGS = {
 } as const;
 
 export type Tag = (typeof TAGS)[keyof typeof TAGS];
+
+/**
+ * The tag one comment section is cached under. `label` is the target kind
+ * (`blog_post` or `project`) and `targetId` the row's uuid, so a comment on one
+ * post expires that post's section and nothing else.
+ */
+export function commentsTag(label: string, targetId: string): string {
+  return `${TAGS.comments}:${label}:${targetId}`;
+}
 
 /**
  * Which table, when written, invalidates which namespaces.
@@ -95,6 +111,15 @@ export const MODEL_TAGS: Record<string, readonly Tag[]> = {
   open_to_work_profile: [TAGS.opentowork],
   open_to_work_list_item: [TAGS.opentowork],
   portfolio_highlight: [TAGS.opentowork],
+
+  /*
+   * Comments are cached now. An account is listed because a section renders its
+   * author's username and role badge (and deleting one cascades its comments
+   * away); the provider name and avatar come from `account_identity`, which only
+   * a sign-in writes, outside any server action -- see `getCommentSection`.
+   */
+  comment: [TAGS.comments],
+  account: [TAGS.comments],
 
   // Site-wide settings, read by the public layout.
   site_setting: [TAGS.settings],
@@ -170,10 +195,12 @@ export const MODEL_TAGS: Record<string, readonly Tag[]> = {
 };
 
 /*
- * The guestbook, comments, accounts and public access are deliberately absent.
- * None of those read paths is cached -- a message has to appear the moment it is
- * posted, and a permission taken away has to bite on the next request -- so
- * there is no tag to expire and listing one would suggest otherwise.
+ * The guestbook and public access are deliberately absent. Neither read path is
+ * cached -- a message has to appear the moment it is posted, and a permission
+ * taken away has to bite on the next request -- so there is no tag to expire.
+ * Comments are the exception: the section is viewer-independent and cached, and
+ * every write expires it (`lib/actions/comments.ts`, the admin via `comment`
+ * and `account` above).
  */
 
 /**
@@ -205,8 +232,8 @@ export const MODEL_TAGS: Record<string, readonly Tag[]> = {
  * nothing, which is exactly what the first version of this fix did.
  */
 export const ROUTE_TAGS: Record<string, readonly Tag[]> = {
-  "/(site)/projects/[slug]": [TAGS.project, TAGS.profile, TAGS.skill, TAGS.hiring, TAGS.opentowork, TAGS.settings],
-  "/(site)/blog/[slug]": [TAGS.blog, TAGS.profile, TAGS.skill, TAGS.hiring, TAGS.opentowork, TAGS.settings],
+  "/(site)/projects/[slug]": [TAGS.project, TAGS.comments, TAGS.profile, TAGS.skill, TAGS.hiring, TAGS.opentowork, TAGS.settings],
+  "/(site)/blog/[slug]": [TAGS.blog, TAGS.comments, TAGS.profile, TAGS.skill, TAGS.hiring, TAGS.opentowork, TAGS.settings],
   "/(site)/legal/[slug]": [TAGS.legal, TAGS.profile, TAGS.skill, TAGS.hiring, TAGS.opentowork, TAGS.settings],
 };
 

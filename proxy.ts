@@ -44,7 +44,7 @@ const NOINDEX_PREFIXES = [
  * page. Anything else is left alone, so a page that has no twin still answers
  * an Accept header with itself.
  */
-function twinRewrite(request: NextRequest): URL | null {
+function twinRewrite(request: NextRequest): { url: URL; negotiated: boolean } | null {
   const path = request.nextUrl.pathname;
   const url = request.nextUrl.clone();
   if (path.endsWith(".md")) {
@@ -52,20 +52,36 @@ function twinRewrite(request: NextRequest): URL | null {
     if (path === "/index.md") url.pathname = "/md/index";
     else if (hasTwin(page)) url.pathname = `/md${normalise(page)}`;
     else return null;
-    return url;
+    return { url, negotiated: false };
   }
   const accept = request.headers.get("accept") ?? "";
   if (/text\/markdown/.test(accept) && hasTwin(path)) {
     const here = normalise(path);
     url.pathname = here === "/" ? "/md/index" : `/md${here}`;
-    return url;
+    return { url, negotiated: true };
   }
   return null;
 }
 
+/**
+ * Set on a rewrite that came from `Accept`, never from a `.md` address. The
+ * twin handler reads it to keep the Vercel CDN from holding that response: the
+ * CDN keys on the page's own URL, which also answers HTML, and nothing here
+ * relies on it honouring `Vary: Accept`. `app/md/[[...path]]/route.ts` reads
+ * the same name; it is spelled out there because a proxy module is not
+ * something a route should import.
+ */
+const NEGOTIATED_HEADER = "x-twin-negotiated";
+
 export function proxy(request: NextRequest) {
   const twin = twinRewrite(request);
-  if (twin) return NextResponse.rewrite(twin);
+  if (twin) {
+    // Always overwritten, so a client cannot send its own.
+    const headers = new Headers(request.headers);
+    headers.delete(NEGOTIATED_HEADER);
+    if (twin.negotiated) headers.set(NEGOTIATED_HEADER, "1");
+    return NextResponse.rewrite(twin.url, { request: { headers } });
+  }
 
   const response = NextResponse.next();
   if (NOINDEX_PREFIXES.some((prefix) => request.nextUrl.pathname.startsWith(prefix))) {

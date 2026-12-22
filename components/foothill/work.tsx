@@ -13,6 +13,7 @@ import { Brand, Icon } from "@/components/foothill/icons";
 import { NoImage } from "@/components/foothill/noimg";
 import type { ProjectView } from "@/components/foothill/rows";
 import { Avail, Empty, ProjectStatus, Tag, Thumb } from "@/components/foothill/ui";
+import { useTextMatches } from "@/components/foothill/use-text-matches";
 import { resolveCategoryParam } from "@/lib/site/category-param";
 import { DEFAULT_FILTERS, filtersToSearch, searchToFilters, type WorkFilters } from "@/lib/site/work-filters";
 
@@ -35,32 +36,37 @@ const matches = (project: ProjectView, q: string) =>
  *
  * The filters are written to the address as they change (with
  * `history.replaceState`, so the back button still means the page before),
- * and the server reads them back on arrival -- a filtered list is a link, and
- * it renders filtered before any script runs. `serverMatches` is the server's
- * own answer for `?q=`, which searches each description as well as the fields
- * kept here, so arriving with a query finds what the server found.
+ * and read from it on arrival -- a filtered list is a link. The page is
+ * prerendered unfiltered: `WorkExplorer` reads the address, which makes it a
+ * client-only part, and `WorkList` with no filters is the fallback around it.
+ * A search matches the fields kept here at once, and adds the projects whose
+ * description the server finds it in.
  */
-export function WorkExplorer({
+export function WorkExplorer({ projects, statuses }: { projects: ProjectView[]; statuses: ProjectStatusOption[] }) {
+  return <WorkList projects={projects} statuses={statuses} params={useSearchParams()} />;
+}
+
+/** The unfiltered list: what the page prerenders while the address is unread. */
+export function WorkUnfiltered({ projects, statuses }: { projects: ProjectView[]; statuses: ProjectStatusOption[] }) {
+  return <WorkList projects={projects} statuses={statuses} params={new URLSearchParams()} />;
+}
+
+export function WorkList({
   projects,
   statuses,
-  initial,
-  serverMatches,
+  params,
 }: {
   projects: ProjectView[];
   statuses: ProjectStatusOption[];
-  initial: WorkFilters;
-  serverMatches: string[] | null;
+  params: URLSearchParams;
 }) {
-  const [filters, setFilters] = useState(() => withKindSlug(initial, projects));
+  const [filters, setFilters] = useState(() => withKindSlug(searchToFilters(params), projects));
   const [shown, setShown] = useState(BATCH);
   // Next keeps a visited route mounted in a hidden Activity, so a link to
   // /projects?skill=X re-shows this instance with its old state, and the
   // replaceState effect below then rewrote the address back, erasing the query.
-  // So the address is read again whenever it is not the one last seen, and
-  // `serverQ` is the query `serverMatches` was computed for (null once stale).
-  const params = useSearchParams();
+  // So the address is read again whenever it is not the one last seen.
   const [seen, setSeen] = useState(() => params.toString());
-  const [serverQ, setServerQ] = useState<string | null>(initial.q);
   // Our own replaceState comes back here as an address change, later than the
   // keystroke that made it. Every address a change here will write is remembered (in `set`, where setting state is allowed) and
   // skipped (only `seen` moves), so neither a normalised field, like a trimmed q,
@@ -72,9 +78,7 @@ export function WorkExplorer({
     setSeen(search);
     if (wrote.includes(search)) setWrote(wrote.filter((entry) => entry !== search));
     else {
-      const next = withKindSlug(searchToFilters(params), projects);
-      if (next.q !== filters.q && next.q !== serverQ) setServerQ(null);
-      setFilters(next);
+      setFilters(withKindSlug(searchToFilters(params), projects));
       setShown(BATCH);
     }
   }
@@ -111,7 +115,8 @@ export function WorkExplorer({
     return counts;
   }, [projects]);
 
-  const fromServer = serverMatches && filters.q === serverQ ? new Set(serverMatches) : null;
+  const text = useTextMatches("/api/projects", filters.q);
+
   let list = projects.filter(
     (project) =>
       (!filters.kind || project.kindSlug === filters.kind) &&
@@ -119,7 +124,7 @@ export function WorkExplorer({
       (!filters.status || project.status === filters.status) &&
       (!filters.live || project.demo) &&
       (!filters.source || project.source) &&
-      (!filters.q || (fromServer ? fromServer.has(project.slug) : matches(project, filters.q))),
+      (!filters.q || matches(project, filters.q) || text.slugs.has(project.slug)),
   );
   if (filters.sort === "new") list = [...list].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || b.updatedAt - a.updatedAt);
   if (filters.sort === "az") list = [...list].sort((a, b) => a.title.localeCompare(b.title));
@@ -302,7 +307,7 @@ export function WorkExplorer({
           </AnimatePresence>
         </m.div>
       </LayoutGroup>
-      {!list.length && (
+      {!list.length && !text.pending && (
         <Empty
           icon="search"
           title={filters.q ? `Nothing matches “${filters.q}”` : "No project fits these filters"}

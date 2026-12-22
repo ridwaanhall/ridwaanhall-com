@@ -4,4 +4,4 @@
  * metadata loader reads the config names from the module's exports, and none of
  * them is a route segment option that must be a literal in the entry file.
  */
-export { alt, size, contentType, default } from "./opengraph-image";
+export { alt, size, contentType, generateStaticParams, default } from "./opengraph-image";

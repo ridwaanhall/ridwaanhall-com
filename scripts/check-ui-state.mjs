@@ -142,6 +142,83 @@ const third = await widgetId();
 check("recreated again on the way back", Boolean(third) && third !== second, `${second} -> ${third}`);
 check("still only one", (await widgetCount()) === 1);
 
+// --- the listing search reads full text --------------------------------------
+/*
+ * A list holds titles, summaries and tags; the bodies are the server's to
+ * search. A word that lives only in a body is the one that shows whether that
+ * second half is wired up, since every other word is found without it.
+ */
+const stripped = (html) => String(html ?? "").replace(/<[^>]*>/g, " ").replace(/&[#\w]+;/g, " ").toLowerCase();
+
+/**
+ * A word found in one row's body and in none of its listed fields. The rarest
+ * first, so the row is not pushed past the first batch by other matches.
+ */
+function bodyOnlyWord(rows, body, listed) {
+  const items = rows.map((row) => {
+    const shown = listed(row).join(" ").toLowerCase();
+    return { slug: row.slug, shown, all: `${shown} ${stripped(row[body])}` };
+  });
+  let best = null;
+  for (const item of items) {
+    for (const word of new Set(item.all.match(/(?<![\w&#])[a-z]{6,}(?![\w;])/g) ?? [])) {
+      if (item.shown.includes(word)) continue;
+      const hits = items.filter((other) => other.all.includes(word)).length;
+      if (!best || hits < best.hits) best = { word, slug: item.slug, hits };
+      if (hits === 1) return best;
+    }
+  }
+  return best;
+}
+
+const lists = [
+  {
+    path: "/blog",
+    api: "/api/blog",
+    label: "Search posts",
+    body: "content_html",
+    listed: (post) => [post.title, post.description, post.category, ...post.tags],
+  },
+  {
+    path: "/projects",
+    api: "/api/projects",
+    label: "Search projects",
+    body: "description_html",
+    listed: (project) => [project.title, project.headline, project.category, ...project.tech_stack.map((skill) => skill.name), ...project.tags],
+  },
+];
+
+let asked = 0;
+page.on("request", (request) => {
+  if (request.url().includes("slugs=1")) asked++;
+});
+
+for (const { path, api, label, body, listed } of lists) {
+  const { data } = await (await fetch(`${BASE}${api}?all=1`)).json();
+  const sample = bodyOnlyWord(data, body, listed);
+  if (!sample) {
+    console.log(`  skip  ${path}: no word lives only in a body, so there is nothing to tell the two searches apart`);
+    continue;
+  }
+  const row = page.locator(`:is(.pgrid, .rows) a[href="${path}/${sample.slug}"]:visible`);
+  const appears = () =>
+    row
+      .first()
+      .waitFor({ timeout: 10000 })
+      .then(() => true, () => false);
+
+  await page.goto(`${BASE}${path}`, { waitUntil: "load" });
+  await page.waitForTimeout(1500);
+  asked = 0;
+  await page.getByRole("searchbox", { name: label }).pressSequentially(sample.word, { delay: 60 });
+  check(`${path}: typing a word from a body finds its row`, await appears(), `${sample.word} -> ${sample.slug}`);
+  await page.waitForTimeout(800);
+  check(`${path}: one typed word asks the server at most twice`, asked >= 1 && asked <= 2, `${asked} requests`);
+
+  await page.goto(`${BASE}${path}?q=${sample.word}`, { waitUntil: "load" });
+  check(`${path}?q=: arriving with that word finds it too`, await appears(), sample.word);
+}
+
 await browser.close();
 
 process.exit(finish((n) => `All ${n} interaction checks passed.`));

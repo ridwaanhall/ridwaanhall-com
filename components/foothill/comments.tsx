@@ -8,10 +8,11 @@ import { ActionButton } from "@/components/foothill/controls";
 import { Brand, Icon } from "@/components/foothill/icons";
 import { Heading } from "@/components/foothill/ui";
 import { useConfirm } from "@/components/providers/confirm-dialog";
+import { useViewer } from "@/components/layout/viewer";
 import { signInWith } from "@/lib/actions/auth";
 import { deleteComment, postComment } from "@/lib/actions/comments";
 import { ROLE_LABEL } from "@/lib/auth/roles";
-import { MAX_COMMENT_LENGTH, type CommentNode, type CommentSection } from "@/lib/data/comment-shapes";
+import { MAX_COMMENT_LENGTH, canDeleteComment, type CommentNode, type CommentSection } from "@/lib/data/comment-shapes";
 import { notify } from "@/lib/notify";
 import { shortDate } from "@/lib/site/display";
 
@@ -25,14 +26,17 @@ import { shortDate } from "@/lib/site/display";
 export function Comments({
   section,
   slug,
-  signedInAs,
-  canPost,
 }: {
   section: CommentSection;
   slug: string;
-  signedInAs: string | null;
-  canPost: boolean;
 }) {
+  // Who is reading comes from the browser, not the server render, so the
+  // section itself stays cached and the page static. `undefined` is "not
+  // answered yet": nothing that depends on the viewer is offered until then.
+  const viewer = useViewer();
+  const signedInAs = viewer?.fullName ?? null;
+  const canPost = viewer?.canComment ?? false;
+  const who = viewer ? { userId: viewer.userId, moderate: viewer.moderate } : null;
   const [replyTo, setReplyTo] = useState<CommentNode | null>(null);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -92,11 +96,11 @@ export function Comments({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, height: 0 }}
             >
-              <Message comment={comment} onReply={canPost ? reply : null} onDelete={remove} busy={busy === comment.id}>
+              <Message comment={comment} onReply={canPost ? reply : null} canDelete={canDeleteComment(comment, who)} onDelete={remove} busy={busy === comment.id}>
                 {comment.replies.length > 0 && (
                   <div className="replies">
                     {comment.replies.map((child) => (
-                      <Message key={child.id} comment={child} onReply={null} onDelete={remove} busy={busy === child.id} />
+                      <Message key={child.id} comment={child} onReply={null} canDelete={canDeleteComment(child, who)} onDelete={remove} busy={busy === child.id} />
                     ))}
                   </div>
                 )}
@@ -105,7 +109,15 @@ export function Comments({
           ))}
         </AnimatePresence>
 
-        {!signedInAs ? (
+        {viewer === undefined ? (
+          // Same box as the signed-out panel, drawn invisible, so the form area
+          // does not jump when the answer lands and no sign-in is offered to a
+          // reader who is already signed in.
+          <div className="panel sign-panel" aria-hidden="true" style={{ visibility: "hidden" }}>
+            <span className="mute">No comments yet. Sign in to write the first.</span>
+            <SignInButtons />
+          </div>
+        ) : !signedInAs ? (
           <div className="panel sign-panel">
             <span className="mute">
               {section.comments.length
@@ -173,12 +185,14 @@ export function Comments({
 function Message({
   comment,
   onReply,
+  canDelete,
   onDelete,
   busy,
   children,
 }: {
   comment: CommentNode;
   onReply: ((comment: CommentNode) => void) | null;
+  canDelete: boolean;
   onDelete: (comment: CommentNode) => void;
   busy: boolean;
   children?: React.ReactNode;
@@ -202,7 +216,7 @@ function Message({
           {comment.body}
         </p>
       )}
-      {!comment.isDeleted && (onReply || comment.canDelete) && (
+      {!comment.isDeleted && (onReply || canDelete) && (
         <div className="msg-acts">
           {onReply && (
             <button type="button" onClick={() => onReply(comment)}>
@@ -210,7 +224,7 @@ function Message({
               Reply
             </button>
           )}
-          {comment.canDelete && (
+          {canDelete && (
             <button type="button" onClick={() => onDelete(comment)} disabled={busy}>
               <Icon name="x" size={13} />
               Delete

@@ -5,6 +5,7 @@ import { AdminForbidden, AdminSignIn } from "@/components/admin/admin-gate";
 import { AdminMain } from "@/components/admin/admin-main";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { AdminTopbar } from "@/components/admin/admin-topbar";
+import { ForgetViewerOnLeave } from "@/components/admin/forget-viewer-on-leave";
 import { formModelFor } from "@/lib/admin/models";
 import { modelCounts } from "@/lib/admin/overview";
 import { RAIL_COOKIE, RAIL_MINI } from "@/lib/admin/rail";
@@ -56,8 +57,15 @@ export const instant = false;
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const gate = await staffGate();
 
-  if (gate.status === "anonymous") return <AdminSignIn />;
-  if (gate.status === "forbidden") return <AdminForbidden username={gate.username} />;
+  // Every return carries `ForgetViewerOnLeave`: the gate screens sign out too.
+  if (gate.status !== "ok") {
+    return (
+      <>
+        <ForgetViewerOnLeave />
+        {gate.status === "anonymous" ? <AdminSignIn /> : <AdminForbidden username={gate.username} />}
+      </>
+    );
+  }
 
   /*
    * Whether the rail is collapsed, read before anything is painted.
@@ -100,16 +108,19 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const counts = await modelCounts(gate.user, ["blog-post", "project"]).catch(() => ({}));
 
   return (
-    <AdminShell
-      signedInAs={gate.user.username}
-      isSuperuser={gate.user.isSuperuser}
-      initialMini={mini}
-      permitted={permitted}
-      addable={addable}
-      counts={counts}
-      topbar={<AdminTopbar user={gate.user} />}
-    >
-      <AdminMain>{children}</AdminMain>
-    </AdminShell>
+    <>
+      <ForgetViewerOnLeave />
+      <AdminShell
+        signedInAs={gate.user.username}
+        isSuperuser={gate.user.isSuperuser}
+        initialMini={mini}
+        permitted={permitted}
+        addable={addable}
+        counts={counts}
+        topbar={<AdminTopbar user={gate.user} />}
+      >
+        <AdminMain>{children}</AdminMain>
+      </AdminShell>
+    </>
   );
 }

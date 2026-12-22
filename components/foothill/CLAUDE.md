@@ -127,9 +127,11 @@ above the About heading.
   declared in a render is a new type each time, so an open reply box loses its
   focus on every keystroke. The guestbook and the contact form use functions.
 - **A filtered list is a URL.** Work and Writing write their filters to the
-  address with `history.replaceState` (back still means the page before), the
-  server reads them on arrival, and `serverMatches` is its answer for `?q=`,
-  which searches each body as well as the fields the client holds.
+  address with `history.replaceState` (back still means the page before) and
+  read them from it in the browser; the pages never read `searchParams`, so
+  they stay static. `?q=` matches the fields the client holds at once, and
+  `useTextMatches` adds the server's full-text matches from
+  `/api/blog` or `/api/projects` with `slugs=1`.
 - **Filters live behind a button.** `FilterBar` (`components/foothill/filter-bar.tsx`)
   is one line -- search, **Filters** with a count of what is applied, sort and
   view -- with every group that narrows the list (`FilterGroup`) in a panel that

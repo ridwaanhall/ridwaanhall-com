@@ -25,7 +25,7 @@ import { reporter } from "./harness.mjs";
 config({ path: ".env.local", quiet: true });
 
 const { db, pool } = await import("../lib/db/client.ts");
-const { commentIdsOnTarget, getCommentSection } = await import("../lib/data/comments.ts");
+const { commentIdsOnTarget, readCommentSection } = await import("../lib/data/comments.ts");
 const { canDeleteComment } = await import("../lib/data/comment-shapes.ts");
 const { comment } = await import("../lib/db/app-schema.ts");
 const { sql } = await import("drizzle-orm");
@@ -112,11 +112,10 @@ try {
     );
 
     // --- the section renders one level --------------------------------------
-    const viewerStranger = { userId: strangerId, moderate: false };
-    let section = await getCommentSection({
+    // The uncached core: a transaction cannot be the argument of a cached read.
+    let section = await readCommentSection({
       label: BLOG,
       targetId: postId,
-      viewer: viewerStranger,
       database: tx,
     });
 
@@ -129,24 +128,16 @@ try {
       !section.comments.some((c) => c.body === "project comment"));
 
     // --- permissions ---------------------------------------------------------
-    check("you may delete your own", section.comments[0].canDelete === true);
-
-    const asOther = await getCommentSection({
-      label: BLOG,
-      targetId: postId,
-      viewer: { userId: moderatorId, moderate: true },
-      database: tx,
-    });
-    check("a moderator may delete anyone's", asOther.comments[0].canDelete === true);
-
-    const signedOut = await getCommentSection({
-      label: BLOG,
-      targetId: postId,
-      viewer: null,
-      database: tx,
-    });
-    check("a signed-out reader may delete nothing",
-      signedOut.comments.every((c) => !c.canDelete && c.replies.every((r) => !r.canDelete)));
+    // The section no longer knows its viewer; the client applies the rule to
+    // each node's `userId`.
+    const top = section.comments[0];
+    const node = { userId: top.userId, isDeleted: top.isDeleted };
+    check("the section carries no per-viewer state", !("canDelete" in top));
+    check("you may delete your own",
+      canDeleteComment(node, { userId: strangerId, moderate: false }) === true);
+    check("a moderator may delete anyone's",
+      canDeleteComment(node, { userId: moderatorId, moderate: true }) === true);
+    check("a signed-out reader may delete nothing", canDeleteComment(node, null) === false);
 
     const stranger2 = (await tx.execute(
       sql`select a.id from app.account a where not a.is_staff and a.id <> ${strangerId} order by a.joined_at limit 1`,
@@ -159,17 +150,18 @@ try {
 
     // --- soft delete ---------------------------------------------------------
     await tx.update(comment).set({ isDeleted: true }).where(sql`id = ${root.id}`);
-    section = await getCommentSection({
+    section = await readCommentSection({
       label: BLOG,
       targetId: postId,
-      viewer: viewerStranger,
       database: tx,
     });
 
     check("a deleted parent keeps its place", section.comments.length === 1);
     check("its replies survive", section.comments[0].replies.length === 2);
     check("its body is blanked", section.comments[0].body === "" && section.comments[0].isDeleted);
-    check("it is no longer deletable", section.comments[0].canDelete === false);
+    check("it is no longer deletable",
+      canDeleteComment({ userId: strangerId, isDeleted: section.comments[0].isDeleted },
+        { userId: strangerId, moderate: true }) === false);
     check("and it stops being counted", section.count === 2, `count=${section.count}`);
 
     throw ROLLBACK;

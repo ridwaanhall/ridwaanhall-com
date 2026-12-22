@@ -2,7 +2,7 @@
 name: admin-engineer
 description: Admin and full-stack engineer for /admin (components/admin/, lib/admin/ descriptors and registry, lib/actions/ server actions, app/admin/ routes). Use for new screens, form fields, inlines, changelists, permissions per screen, the rail, the drawn controls, and any server action that writes.
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: claude-sonnet-5-5
+model: sonnet
 effort: medium
 ---
 

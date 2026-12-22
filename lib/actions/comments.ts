@@ -1,7 +1,7 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 
 import { deleteCommentIn } from "@/lib/actions/moderation";
 import { getViewer } from "@/lib/auth/viewer";
@@ -12,6 +12,7 @@ import {
   MAX_COMMENT_LENGTH,
 } from "@/lib/data/comment-shapes";
 import { commentIdsOnTarget, getComment } from "@/lib/data/comments";
+import { commentsTag } from "@/lib/data/tags";
 import { db } from "@/lib/db/client";
 import { blogPost, comment as commentTable, project } from "@/lib/db/app-schema";
 import { isUuid } from "@/lib/utils/uuid";
@@ -135,11 +136,18 @@ export async function postComment(formData: FormData): Promise<CommentResult> {
   });
   if (!posted) return { ok: false, error: SLOW_DOWN };
 
+  // Read-your-own-writes: the section is cached per target, so the poster sees
+  // their comment on the refresh this action triggers.
+  updateTag(commentsTag(label, targetId));
   revalidatePath(pathFor(label, target.slug));
   return { ok: true, notice: replyToId ? "Reply posted." : "Comment posted." };
 }
 
-export async function deleteComment(id: string, slug: string): Promise<CommentResult> {
+// `_slug` is accepted for the existing call site and deliberately ignored: a
+// client-supplied slug fed to `revalidatePath` would let any signed-in reader
+// force rebuilds of arbitrary pages. The path comes from the target row.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export async function deleteComment(id: string, _slug?: string): Promise<CommentResult> {
   const who = await viewer();
   if (!who) return { ok: false, error: "Sign in to manage comments." };
 
@@ -155,9 +163,19 @@ export async function deleteComment(id: string, slug: string): Promise<CommentRe
     deleteCommentIn(tx, who.actor, { userId: who.userId, moderate: who.moderate }, comment),
   );
 
-  // The row says which kind it is, so there is nothing to resolve: this used
-  // to fetch a content-type id and compare against it to work out which path
-  // to revalidate.
-  if (slug) revalidatePath(pathFor(comment.targetKind, slug));
+  // The row says which kind and which target, so the tag needs no lookup.
+  updateTag(commentsTag(comment.targetKind, comment.targetId));
+
+  // The page to refresh is derived from the published target row, never from
+  // the request; no slug (draft, removed target) means no path revalidated.
+  if (isCommentable(comment.targetKind)) {
+    const targetTable = comment.targetKind === "blog_post" ? blogPost : project;
+    const [target] = await db
+      .select({ slug: targetTable.slug })
+      .from(targetTable)
+      .where(and(eq(targetTable.id, comment.targetId), eq(targetTable.isPublished, true)))
+      .limit(1);
+    if (target?.slug) revalidatePath(pathFor(comment.targetKind, target.slug));
+  }
   return { ok: true, notice: "Comment deleted." };
 }

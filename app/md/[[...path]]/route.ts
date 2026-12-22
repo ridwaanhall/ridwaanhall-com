@@ -18,6 +18,9 @@ import {
 } from "@/lib/markdown/pages";
 import { markdown, missing } from "@/lib/markdown/respond";
 
+/** Set by `proxy.ts` on a rewrite that came from `Accept`; see there. */
+const NEGOTIATED_HEADER = "x-twin-negotiated";
+
 /**
  * Every page's Markdown twin, from one handler.
  *
@@ -26,8 +29,9 @@ import { markdown, missing } from "@/lib/markdown/respond";
  * agent uses is the page's own plus `.md`, and nothing here is reachable
  * under a path anybody has to know about. The home page is `/index.md`.
  */
-export async function GET(_request: Request, { params }: { params: Promise<{ path?: string[] }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ path?: string[] }> }) {
   const { path = [] } = await params;
+  const negotiated = request.headers.get(NEGOTIATED_HEADER) === "1";
   const about = await getAboutData();
   if (!about) return missing();
 
@@ -53,5 +57,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pat
     else if (first === "legal") twin = await legalTwin(second);
   }
 
-  return twin ? markdown(render(twin), twin.page ?? twin.path) : missing();
+  return twin ? markdown(render(twin), twin.page ?? twin.path, 200, negotiated) : missing();
 }

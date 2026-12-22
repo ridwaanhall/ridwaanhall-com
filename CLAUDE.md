@@ -409,14 +409,16 @@ runs the `team-discussion` skill:
 A small request is still discussed, just briefly. Skipping the team is a
 departure from this rule, so if it ever happens, say so in the report.
 
-**Match the model to the task: Haiku, Sonnet or Opus, all 5.5.** Every agent
-pins `model: claude-sonnet-5-5` and a default `effort` in its frontmatter, so a
-plain delegation runs on Sonnet 5.5. The manager steps one call **down** to
-Haiku 5.5 (`model: "haiku"`) when the task is easier than an ordinary build --
+**Match the model to the task: Haiku, Sonnet or Opus, always the newest.** Every
+agent sets `model: sonnet` and a default `effort` in its frontmatter, so a
+plain delegation runs on the newest Sonnet. The manager steps one call **down** to
+Haiku (`model: "haiku"`) when the task is easier than an ordinary build --
 a one-line or copy change, a lookup, a rename, running a named check and
-reporting it -- and **up** to Opus 5.5 (`model: "opus"`) when it is harder: cross-area design,
+reporting it -- and **up** to Opus (`model: "opus"`) when it is harder: cross-area design,
 auth/RLS/schema/live writes, unknown-cause debugging, or a second failed
-review. Only the 5.5 versions, never an older one. The main session spends its
+review. Always the alias, never a versioned ID such as `claude-sonnet-X-Y`: an
+alias moves to each new release by itself, and a versioned ID stays on the old
+one until somebody edits every file. The main session spends its
 Opus on decisions and on briefs complete enough for the chosen model to succeed
 first time. The tiers, triggers, effort levels and what a brief must carry are
 in step 0 of the `team-discussion` skill.

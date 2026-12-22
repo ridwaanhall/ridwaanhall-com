@@ -3,13 +3,23 @@ import "server-only";
 import { SITE_URL } from "@/lib/seo/config";
 
 /**
- * Revalidated on every request rather than held at the edge. An hour of
- * `s-maxage` and a day of `stale-while-revalidate` meant a twin -- `/cv.md`
- * above all -- went on saying what the page said before an edit for up to a
- * day, since `updateTag` cannot reach a CDN's copy. The content underneath is
- * the pages' own cached read, so a warm request is cheap.
+ * Browsers and Cloudflare revalidate on every request: `s-maxage` would be
+ * honoured by Cloudflare, which `updateTag` cannot purge, so it is never sent.
  */
 const CACHE = "public, max-age=0, must-revalidate";
+
+/**
+ * For the twins, which stay dynamic (they vary on `Accept` through the proxy
+ * rewrite). `Vercel-CDN-Cache-Control` is read only by Vercel's own CDN and
+ * stripped before the response leaves, so it holds a copy there without
+ * Cloudflare keeping one. Every uncached request is function-to-CDN transfer
+ * against the host's quota, so a twin may be up to five minutes behind an
+ * admin edit, and a day more is served stale while it rebuilds, in exchange
+ * for staying under that quota. Only an explicit `.md` address gets it: a page
+ * asked for with `Accept: text/markdown` shares its URL with the HTML, so that
+ * response (`negotiated`) and any error are `no-store` at the CDN.
+ */
+const VERCEL_CDN = "max-age=300, stale-while-revalidate=86400";
 
 /**
  * How a Markdown response is sent.
@@ -20,12 +30,13 @@ const CACHE = "public, max-age=0, must-revalidate";
  * `Accept: text/markdown`, and a cache that stored one format would otherwise
  * serve it to everybody.
  */
-export function markdown(body: string, canonical?: string, status = 200): Response {
+export function markdown(body: string, canonical?: string, status = 200, negotiated = false): Response {
   return new Response(body, {
     status,
     headers: {
       "Content-Type": "text/markdown; charset=utf-8",
       "Cache-Control": CACHE,
+      "Vercel-CDN-Cache-Control": status === 200 && !negotiated ? VERCEL_CDN : "no-store",
       Vary: "Accept",
       "X-Robots-Tag": "noindex",
       ...(canonical ? { Link: `<${SITE_URL}${canonical}>; rel="canonical"` } : {}),

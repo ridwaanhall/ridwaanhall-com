@@ -141,6 +141,67 @@ async function openMenu(page) {
 
 const expanded = (page) => page.locator(SHOWN(TRIGGER)).first().getAttribute("aria-expanded");
 
+// --- the contract: a shared page, a per-reader endpoint --------------------
+/*
+ * Every public page is one static document for everybody, so the panel is
+ * drawn from `/api/viewer` after load. Pinned from the wire, not the DOM:
+ * the server HTML must carry the skeleton and nothing about any reader, and the
+ * endpoint must never be storable by a shared cache.
+ */
+{
+  const html = await fetch(`${BASE}/`, { headers: { cookie: `${cookieName}=${token}` } }).then((r) =>
+    r.text(),
+  );
+  check(
+    "server HTML holds the panel skeleton, not a sign-in link",
+    !html.includes('href="/sign-in"') && html.includes("skb"),
+  );
+  check(
+    "and carries nothing of the reader even when their cookie is sent",
+    !html.includes("data-account-menu") && !html.includes("Sign out"),
+  );
+
+  const anon = await fetch(`${BASE}/api/viewer`);
+  const anonBody = await anon.text();
+  check("/api/viewer anonymous answers {\"viewer\":null}", anonBody === '{"viewer":null}', anonBody);
+  const h = (name) => anon.headers.get(name) ?? "";
+  check(
+    "and carries the four no-store headers",
+    h("cache-control") === "private, no-store" &&
+      h("cdn-cache-control") === "no-store" &&
+      h("vercel-cdn-cache-control") === "no-store" &&
+      h("vary").toLowerCase().includes("cookie"),
+    [h("cache-control"), h("cdn-cache-control"), h("vercel-cdn-cache-control"), h("vary")].join(" | "),
+  );
+  check(
+    "and no header offers a shared cache a lifetime",
+    !/s-maxage|max-age=[1-9]/i.test(
+      [h("cache-control"), h("cdn-cache-control"), h("vercel-cdn-cache-control")].join(" "),
+    ),
+  );
+
+  const signed = await fetch(`${BASE}/api/viewer`, {
+    headers: { cookie: `${cookieName}=${token}` },
+  });
+  const signedJson = await signed.json();
+  const keys = Object.keys(signedJson.viewer ?? {}).sort();
+  check(
+    "signed in, /api/viewer returns exactly the eight display fields",
+    keys.join(",") ===
+      ["canComment", "fullName", "moderate", "profileImage", "role", "staff", "userId", "username"].join(","),
+    keys.join(","),
+  );
+  check(
+    "and they are display-only: no email in the body",
+    !JSON.stringify(signedJson).includes("@") || !/"email"/.test(JSON.stringify(signedJson)),
+  );
+  check("and the reader is not staff", signedJson.viewer?.staff === false);
+  check(
+    "and the signed-in answer is no-store too",
+    (signed.headers.get("vercel-cdn-cache-control") ?? "") === "no-store",
+  );
+}
+
 // --- signed out ------------------------------------------------------------
 {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -389,6 +450,40 @@ const expanded = (page) => page.locator(SHOWN(TRIGGER)).first().getAttribute("ar
   const adminAfter = await background(ADMIN);
   check("and so does the admin", adminBefore !== adminAfter, `${adminBefore} -> ${adminAfter}`);
 
+  await context.close();
+}
+
+// --- signing out from the admin --------------------------------------------
+/*
+ * The public panel keeps its answer for the life of the document, and the
+ * admin's sign-out is a server form that knows nothing about it. Reached by
+ * client navigation and left the same way, so it is one document throughout:
+ * a reload would hide a panel still naming somebody who has signed out.
+ */
+{
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.addCookies([{ name: cookieName, value: staffToken, ...cookieScope(BASE) }]);
+  const page = await context.newPage();
+  let documents = 0;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents++;
+  });
+  await page.goto(`${BASE}/`, { waitUntil: "load" });
+  await waitVisible(page, TRIGGER);
+  await openMenu(page);
+  await page.locator(SHOWN(ADMIN)).first().click();
+
+  // Scoped to the topbar: the menu just clicked holds a "Sign out" of its own.
+  const topbarSignOut = `.admin-top ${SIGN_OUT}`;
+  await waitVisible(page, topbarSignOut, 60000);
+  await page.locator(SHOWN(topbarSignOut)).first().click();
+  await page.waitForTimeout(500);
+  await page.locator('[aria-labelledby="confirm-dialog-title"] button').last().click();
+  await page.waitForURL((url) => url.pathname === "/", { timeout: 20000 });
+
+  const flipped = await waitVisible(page, SIGN_IN);
+  check("signing out from the admin: the site's navbar offers sign in", flipped);
+  check("and it got there without a reload", documents === 1, `${documents} document navigation(s)`);
   await context.close();
 }
 

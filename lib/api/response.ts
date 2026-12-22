@@ -15,6 +15,27 @@ export function ok<T>(data: T, init?: ResponseInit) {
   return NextResponse.json<ApiSuccess<T>>({ data }, init);
 }
 
+/**
+ * The `?slugs=1` answer of a listing: every match's slug, unpaginated, and none
+ * for an empty query.
+ *
+ * Vercel's CDN alone holds it for a few minutes, because an uncached answer is
+ * origin transfer against the host's quota. Never `s-maxage`: Cloudflare would
+ * honour it, and nothing here can purge Cloudflare.
+ */
+export function slugMatches<T extends { slug: string }>(rows: T[], query: string, search: (rows: T[], query: string) => T[]) {
+  const slugs = query.trim() ? search(rows, query).map((row) => row.slug) : [];
+  return ok(
+    { slugs },
+    {
+      headers: {
+        "Cache-Control": "public, max-age=0, must-revalidate",
+        "Vercel-CDN-Cache-Control": "max-age=300, stale-while-revalidate=300",
+      },
+    },
+  );
+}
+
 export function fail(error: string, status = 400, details?: unknown) {
   return NextResponse.json<ApiError>({ error, ...(details ? { details } : {}) }, { status });
 }

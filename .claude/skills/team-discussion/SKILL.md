@@ -12,27 +12,29 @@ file should be fixed.
 The main session is the **engineering manager**. It coordinates; the agents in
 `.claude/agents/` hold the expertise and do the building.
 
-## 0. Model and effort: Haiku, Sonnet or Opus, all 5.5
+## 0. Model and effort: Haiku, Sonnet or Opus, always the newest
 
-The owner's rule, to keep usage low: the main session runs on **Opus 5.5**
+The owner's rule, to keep usage low: the main session runs on **Opus**
 and does the thinking (discussion synthesis, decisions, briefs, coaching);
 each delegated task runs on the cheapest model that will get it right first
-time. Only the 5.5 versions: **Haiku 5.5, Sonnet 5.5, Opus 5.5**. Never an
-older version.
+time. Name models only by alias: `haiku`, `sonnet`, `opus`. An alias moves to
+each new release by itself; a versioned ID (`claude-sonnet-X-Y`) stays on the
+old one until somebody edits every file, so never write one here, in `CLAUDE.md`
+or in an agent's frontmatter.
 
-- **Default: Sonnet 5.5.** Every agent's frontmatter pins
-  `model: claude-sonnet-5-5` and a default `effort`, so a plain delegation is
-  already Sonnet 5.5. Ordinary builds, reviews and discussion stay here; do
+- **Default: Sonnet.** Every agent's frontmatter sets
+  `model: sonnet` and a default `effort`, so a plain delegation is
+  already the newest Sonnet. Ordinary builds, reviews and discussion stay here; do
   not pass `model`.
-- **Step down to Haiku 5.5** by passing `model: "haiku"` on that call when the
+- **Step down to Haiku** by passing `model: "haiku"` on that call when the
   task is easier than an ordinary build:
   - a one-line or copy change whose file and wording are already decided;
   - a lookup or inventory ("which files use X", "list the columns of Y");
   - running named checks and reporting pass/fail, with no diagnosis expected;
   - a commit or push whose message and files are already decided.
   If a Haiku attempt fails, rerun it on Sonnet; do not retry on Haiku.
-- **Step up to Opus 5.5** by passing `model: "opus"` on that one call (the
-  main session is Opus 5.5, so the alias resolves to it). Escalate when:
+- **Step up to Opus** by passing `model: "opus"` on that one call (the
+  main session's own family). Escalate when:
   - the design spans two or more areas (schema, descriptor and UI together);
   - it touches auth, grants, RLS, `proxy.ts`, CSP or sanitising;
   - it is a schema delta or any write to live rows;

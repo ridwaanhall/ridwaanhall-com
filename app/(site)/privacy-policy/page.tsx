@@ -20,7 +20,7 @@ const SLUG = "privacy-policy";
 export async function generateMetadata(): Promise<Metadata> {
   const about = await getAboutData();
   if (!about) return {};
-  return buildMetadata(privacyPolicySeo(about), about);
+  return buildMetadata(privacyPolicySeo(), about);
 }
 
 export default async function PrivacyPolicyPage() {

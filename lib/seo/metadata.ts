@@ -27,7 +27,6 @@ function markdownAddress(canonical: string): string {
 
 export function buildMetadata(seo: SeoData, about: AboutData): Metadata {
   const ogType = seo.og_type || DEFAULT_OG_TYPE;
-  const image = seo.og_image;
 
   const metadata: Metadata = {
     title: seo.title,
@@ -54,6 +53,8 @@ export function buildMetadata(seo: SeoData, about: AboutData): Metadata {
       "max-image-preview": "large",
       "max-video-preview": -1,
     },
+    // No `images` here or under `twitter`: explicit metadata images win over the
+    // `opengraph-image` file beside a page, which is where each card comes from.
     openGraph: {
       type: ogType as "website",
       url: seo.canonical_url,
@@ -61,7 +62,6 @@ export function buildMetadata(seo: SeoData, about: AboutData): Metadata {
       description: seo.description,
       siteName: SITE_NAME,
       locale: "en_US",
-      ...(image ? { images: [{ url: image, width: 1200, height: 630, alt: seo.twitter_image_alt ?? seo.title }] } : {}),
       ...(ogType === "article"
         ? {
             publishedTime: toIso(seo.published_date),
@@ -75,7 +75,6 @@ export function buildMetadata(seo: SeoData, about: AboutData): Metadata {
       card: (seo.twitter_card || DEFAULT_TWITTER_CARD) as "summary_large_image",
       title: seo.title,
       description: seo.description,
-      ...(image ? { images: [{ url: image, alt: seo.twitter_image_alt ?? seo.title }] } : {}),
       site: seo.twitter_site ?? DEFAULT_TWITTER_SITE,
       creator: seo.twitter_creator ?? `@${about.username}`,
     },

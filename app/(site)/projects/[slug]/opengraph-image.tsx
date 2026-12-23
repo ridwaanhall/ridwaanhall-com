@@ -8,9 +8,9 @@ import { itemImage } from "@/lib/og/item";
  * the generic card. `twitter-image.tsx` beside it re-exports this, because
  * the docs do not say an opengraph-image file also sets twitter:image.
  */
-export const alt = "Ridwan Halim";
+export const alt = "A project by Ridwan Halim";
 export const size = OG_SIZE;
-export const contentType = "image/png";
+export const contentType = "image/jpeg";
 
 /** The published projects only, from the page's own read, so each share image is prerendered rather than drawn per request. */
 export async function generateStaticParams() {

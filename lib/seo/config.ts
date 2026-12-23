@@ -19,15 +19,6 @@ export const DEFAULT_OG_TYPE = "website";
 export const DEFAULT_TWITTER_CARD = "summary_large_image";
 export const DEFAULT_TWITTER_SITE = "@ridwaanhall";
 
-/**
- * The site-wide fallback social image.
- *
- * Only reached when the profile has no image of its own, which makes a broken
- * path here latent rather than visible -- it will not be noticed until the one
- * day it matters. The file is kept at the working path in public/static/img/.
- */
-export const DEFAULT_IMAGE = `${SITE_URL}/static/img/ridwaanhall.webp`;
-
 type ContentTypeConfig = {
   og_type: string;
   twitter_card: string;
@@ -44,10 +35,10 @@ export const CONTENT_TYPES = {
   project_detail: { og_type: "website", twitter_card: "summary_large_image", priority: 0.8, changefreq: "monthly" },
   dashboard: { og_type: "website", twitter_card: "summary_large_image", priority: 0.7, changefreq: "daily" },
   about: { og_type: "profile", twitter_card: "summary_large_image", priority: 1.0, changefreq: "monthly" },
-  contact: { og_type: "website", twitter_card: "summary", priority: 0.8, changefreq: "monthly" },
+  contact: { og_type: "website", twitter_card: "summary_large_image", priority: 0.8, changefreq: "monthly" },
   guestbook: { og_type: "website", twitter_card: "summary_large_image", priority: 0.7, changefreq: "daily" },
-  privacy_policy: { og_type: "website", twitter_card: "summary", priority: 0.5, changefreq: "yearly" },
-  patch_notes: { og_type: "website", twitter_card: "summary", priority: 0.5, changefreq: "weekly" },
+  privacy_policy: { og_type: "website", twitter_card: "summary_large_image", priority: 0.5, changefreq: "yearly" },
+  patch_notes: { og_type: "website", twitter_card: "summary_large_image", priority: 0.5, changefreq: "weekly" },
 } as const satisfies Record<string, ContentTypeConfig>;
 
 export const COMMON_KEYWORDS = {

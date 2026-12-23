@@ -23,6 +23,7 @@ import { homepageSeo } from "@/lib/seo/data";
 import { buildMetadata } from "@/lib/seo/metadata";
 import { homepageSchemas } from "@/lib/seo/schemas-for-page";
 import { skillIcon, wholeHours } from "@/lib/site/skills";
+import { sentence } from "@/lib/utils/sentence";
 
 export async function generateMetadata(): Promise<Metadata> {
   const about = await getAboutData();
@@ -30,7 +31,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildMetadata(homepageSeo(about), about);
 }
 
-const sentence = (text: string) => (text ? text[0].toUpperCase() + text.slice(1) : text);
 const listed = (names: string[]) =>
   names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
 

@@ -2,10 +2,10 @@
 
 Three things use this directory, and none of them is a database row any more.
 
-- **`img/ridwaanhall.webp`** is the share image a page falls back to when it has
-  none of its own (`DEFAULT_IMAGE` in `lib/seo/config.ts`), served at
-  `https://ridwaanhall.com/static/img/ridwaanhall.webp`. Moving it breaks every
-  link preview that relies on the fallback.
+- **`img/ridwaanhall.webp`** is a picture nothing in the application reads:
+  every page has a share card of its own (`opengraph-image.tsx` beside it). It
+  stays at `https://ridwaanhall.com/static/img/ridwaanhall.webp` because a link
+  shared elsewhere may still show it.
 - **`svg/icon/`** holds the skill icons as files, and the site does not serve
   them from here. `scripts/migrate-icons-to-storage.mjs` uploaded them to
   Supabase Storage and repointed each skill's `icon_id`, and every
@@ -17,5 +17,5 @@ Three things use this directory, and none of them is a database row any more.
   (`assetUrl` in `lib/storage/media.ts`); nothing uses it today.
 
 No column in the `app` schema holds a `/static/` address: a scan of every text
-and `jsonb` column found none. `app/robots.ts` disallows `/static/`, so none of
-this is crawled in its own right.
+and `jsonb` column found none. `app/robots.ts`
+leaves `/static/` crawlable.

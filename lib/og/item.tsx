@@ -1,13 +1,20 @@
 import { cacheLife } from "next/cache";
-import { ImageResponse } from "next/og";
+import sharp from "sharp";
 
+import { getAboutData } from "@/lib/data/about";
 import { card, OG_SIZE } from "@/lib/og/card";
 import { WSRV_ORIGIN } from "@/lib/site/image-service";
 
 /**
  * The share image for a post or project: its own cover when it has one, the
- * text card otherwise. A file-based image outranks `generateMetadata`, so the
- * cover has to be drawn here or it would be lost from shares.
+ * text card otherwise. Images named in `generateMetadata` outrank a file-based
+ * one, so the detail pages name none and the cover is drawn here, cropped to
+ * the card's size.
+ *
+ * Every answer here is a JPEG, because the route declares one content type for
+ * all its items. A cover is sent as the bytes wsrv.nl returns: redrawing it
+ * would make it a PNG several times the weight, which some apps will not
+ * preview.
  *
  * Satori cannot decode WebP, which covers often are, so the cover goes through
  * wsrv.nl (already an allowed image host) as a 1200x630 JPEG and is inlined as
@@ -27,9 +34,9 @@ async function coverData(src: string): Promise<string | null> {
   try {
     const url = `${WSRV_ORIGIN}/?url=${encodeURIComponent(src)}&w=${OG_SIZE.width}&h=${OG_SIZE.height}&fit=cover&output=jpg&q=85`;
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (res.ok && res.headers.get("content-type")?.startsWith("image/")) {
+    if (res.ok && res.headers.get("content-type")?.startsWith("image/jpeg")) {
       cacheLife("max");
-      return `data:image/jpeg;base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
+      return Buffer.from(await res.arrayBuffer()).toString("base64");
     }
   } catch {
     // fall through to the short-lived miss
@@ -38,13 +45,28 @@ async function coverData(src: string): Promise<string | null> {
   return null;
 }
 
+const jpeg = (base64: string) =>
+  new Response(new Uint8Array(Buffer.from(base64, "base64")), { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=0, must-revalidate" } });
+
+/**
+ * The text card as a JPEG, base64. Rendering it and re-encoding it are
+ * asynchronous work, and outside a `"use cache"` scope that takes the route out
+ * of the prerender, so every share would redraw it. The title and lead are the
+ * key, so an edit makes a new entry, and the profile read in the footer passes
+ * its tags up to this one. `days` is the lifetime of the reads around it.
+ */
+async function textCardData(text: Parameters<typeof card>[0]): Promise<string> {
+  "use cache";
+  cacheLife("days");
+  const png = Buffer.from(await (await card(text)).arrayBuffer());
+  return (await sharp(png).jpeg({ quality: 90 }).toBuffer()).toString("base64");
+}
+
 export async function itemImage(item: { title: string; lead: string; cover?: string } | undefined) {
-  if (!item) return card({ title: "Ridwan Halim", lead: "Full stack developer and AI/ML engineer" });
+  if (!item) {
+    const about = await getAboutData();
+    return jpeg(await textCardData({ title: about?.name ?? "Ridwan Halim", lead: about?.role }));
+  }
   const data = item.cover ? await coverData(item.cover) : null;
-  if (!data) return card({ title: item.title, lead: item.lead });
-  return new ImageResponse(
-    // eslint-disable-next-line @next/next/no-img-element -- ImageResponse, not a page
-    <img src={data} alt={item.title} width={OG_SIZE.width} height={OG_SIZE.height} style={{ width: "100%", height: "100%", objectFit: "cover" }} />,
-    OG_SIZE,
-  );
+  return jpeg(data ?? (await textCardData({ title: item.title, lead: item.lead })));
 }

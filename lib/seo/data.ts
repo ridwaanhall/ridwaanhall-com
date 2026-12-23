@@ -8,7 +8,6 @@ import {
   COMMON_KEYWORDS,
   CONTENT_TYPES,
   DEFAULT_DESCRIPTION_LENGTH,
-  DEFAULT_IMAGE,
   SITE_URL,
 } from "./config";
 
@@ -23,12 +22,6 @@ export type SeoData = {
   title: string;
   description: string;
   keywords: string;
-  /**
-   * The image a share shows. Empty for a page with a card of its own (an
-   * `opengraph-image.tsx` beside it), which Next only uses when the metadata
-   * names none: explicit images win over the file convention.
-   */
-  og_image: string;
   og_type: string;
   twitter_card: string;
   canonical_url: string;
@@ -37,7 +30,6 @@ export type SeoData = {
   modified_date?: Date | string;
   tags?: string[];
   author?: string;
-  twitter_image_alt?: string;
   twitter_site?: string;
   twitter_creator?: string;
 };
@@ -60,19 +52,7 @@ function baseSeo() {
   return {
     twitter_site: "@ridwaanhall",
     twitter_creator: "@ridwaanhall",
-    twitter_image_alt: "ridwaanhall.com - Ridwan Halim Portfolio",
   };
-}
-
-function imageAlt(title: string, context = "ridwaanhall.com"): string {
-  return title ? `${title} - ${context}` : `${context} - Portfolio and Blog`;
-}
-
-/** Prefer the content's own image, then the profile photo, then the site default. */
-function resolveImage(about: AboutData, primary?: { image_url?: string } | null): string {
-  const fallback = about.image_url || DEFAULT_IMAGE;
-  if (!primary) return fallback;
-  return primary.image_url || fallback;
 }
 
 export function homepageSeo(about: AboutData): SeoData {
@@ -87,13 +67,11 @@ export function homepageSeo(about: AboutData): SeoData {
     // The typographic apostrophe is deliberate -- it is what ships today.
     description: `${about.name}’s personal site—${about.short_description || "A place where I share my projects, ideas, and journey."}`,
     keywords: keywords.join(", "),
-    og_image: "",
     og_type: CONTENT_TYPES.homepage.og_type,
     twitter_card: CONTENT_TYPES.homepage.twitter_card,
     canonical_url: SITE_URL,
     content_type: "homepage",
     ...baseSeo(),
-    twitter_image_alt: imageAlt(`Hey, I'm ${about.name}`),
   };
 }
 
@@ -109,7 +87,6 @@ export function dashboardSeo(about: AboutData): SeoData {
       `Focused hours and quiet commits. This is where ${about.first_name || about.name}'s coding traces unfold.`,
     ),
     keywords: keywords.join(", "),
-    og_image: "",
     og_type: CONTENT_TYPES.dashboard.og_type,
     twitter_card: CONTENT_TYPES.dashboard.twitter_card,
     canonical_url: `${SITE_URL}/dashboard`,
@@ -134,7 +111,6 @@ export function projectsListSeo(projects?: (Project | ProjectSummary)[]): SeoDat
       "Projects built from curiosity and care. Practical explorations through machine learning and the web.",
     ),
     keywords: keywords.slice(0, 15).join(", "),
-    og_image: "",
     og_type: CONTENT_TYPES.project_list.og_type,
     twitter_card: CONTENT_TYPES.project_list.twitter_card,
     canonical_url: `${SITE_URL}/projects`,
@@ -158,7 +134,6 @@ export function projectDetailSeo(project: Project, about: AboutData): SeoData {
     title: `${project.title} - ${about.name}'s Project`,
     description: optimizeDescription(`${project.headline} ${description}`),
     keywords: keywords.slice(0, 15).join(", "),
-    og_image: resolveImage(about, project),
     og_type: CONTENT_TYPES.project_detail.og_type,
     twitter_card: CONTENT_TYPES.project_detail.twitter_card,
     // Built from the stored slug rather than re-slugifying the title: the
@@ -184,7 +159,6 @@ export function blogListSeo(blogs?: (BlogPost | BlogSummary)[]): SeoData {
       "Reflections beyond syntax. Thoughts, questions and quiet technical discoveries.",
     ),
     keywords: keywords.slice(0, 15).join(", "),
-    og_image: "",
     og_type: CONTENT_TYPES.blog_list.og_type,
     twitter_card: CONTENT_TYPES.blog_list.twitter_card,
     canonical_url: `${SITE_URL}/blog`,
@@ -203,7 +177,6 @@ export function blogDetailSeo(blog: BlogPost, about: AboutData): SeoData {
     title: `${blog.title} | ${about.name}'s Blog`,
     description: optimizeDescription(blog.description),
     keywords: keywords.slice(0, 15).join(", "),
-    og_image: resolveImage(about, blog),
     og_type: CONTENT_TYPES.blog_detail.og_type,
     twitter_card: CONTENT_TYPES.blog_detail.twitter_card,
     canonical_url: `${SITE_URL}/blog/${blog.slug}`,
@@ -228,7 +201,6 @@ export function aboutSeo(about: AboutData): SeoData {
     title: "In Code, Curiosity, and Care - The Story So Far",
     description: `In between ${locationStr} and Bash scripts. A path shaped by code, community and contemplation.`,
     keywords: keywords.slice(0, 15).join(", "),
-    og_image: "",
     og_type: CONTENT_TYPES.about.og_type,
     twitter_card: CONTENT_TYPES.about.twitter_card,
     canonical_url: `${SITE_URL}/about`,
@@ -245,7 +217,6 @@ export function contactSeo(): SeoData {
     title: "Reach Out - Conversations that Begin Beyond Code",
     description: "Some conversations begin with code. Others start with a quiet hello.",
     keywords: keywords.join(", "),
-    og_image: "",
     og_type: CONTENT_TYPES.contact.og_type,
     twitter_card: CONTENT_TYPES.contact.twitter_card,
     canonical_url: `${SITE_URL}/contact`,
@@ -259,7 +230,6 @@ export function patchNotesSeo(): SeoData {
     title: "Patch Notes - What Changed, Release by Release",
     description: "Every change to this site, grouped by release: what is new, what was fixed, and what moved underneath.",
     keywords: keywords.join(", "),
-    og_image: "",
     og_type: CONTENT_TYPES.patch_notes.og_type,
     twitter_card: CONTENT_TYPES.patch_notes.twitter_card,
     canonical_url: `${SITE_URL}/patch-notes`,
@@ -276,7 +246,6 @@ export function guestbookSeo(): SeoData {
     title: "Guestbook - Leave a Thought, Leave a Trace",
     description: "Before you go, leave a trace. This quiet corner is open to your words.",
     keywords: keywords.join(", "),
-    og_image: "",
     og_type: CONTENT_TYPES.guestbook.og_type,
     twitter_card: CONTENT_TYPES.guestbook.twitter_card,
     canonical_url: `${SITE_URL}/guestbook`,
@@ -284,7 +253,7 @@ export function guestbookSeo(): SeoData {
   };
 }
 
-export function privacyPolicySeo(about: AboutData): SeoData {
+export function privacyPolicySeo(): SeoData {
   const keywords = [
     ...COMMON_KEYWORDS.personal.slice(0, 3),
     "privacy policy", "data protection", "user privacy", "terms",
@@ -293,9 +262,8 @@ export function privacyPolicySeo(about: AboutData): SeoData {
     title: "Privacy Policy - Because Traces Deserve Trust",
     description: "Your data matters here. I protect your traces with clarity and quiet intent.",
     keywords: keywords.join(", "),
-    og_image: resolveImage(about),
     og_type: "website",
-    twitter_card: "summary",
+    twitter_card: "summary_large_image",
     canonical_url: `${SITE_URL}/privacy-policy`,
     content_type: "privacy_policy",
   };
@@ -308,7 +276,7 @@ export function privacyPolicySeo(about: AboutData): SeoData {
  * no structured data -- which left it indistinguishable from a duplicate of
  * another page.
  */
-export function legalDocumentSeo(about: AboutData, document: LegalDocument): SeoData {
+export function legalDocumentSeo(document: LegalDocument): SeoData {
   const keywords = [
     ...COMMON_KEYWORDS.personal.slice(0, 3),
     "terms", "conditions", "legal", "policy",
@@ -318,9 +286,8 @@ export function legalDocumentSeo(about: AboutData, document: LegalDocument): Seo
     title: `${document.title} - Clear Terms, Plainly Stated`,
     description: optimizeDescription(summary),
     keywords: keywords.join(", "),
-    og_image: resolveImage(about),
     og_type: "website",
-    twitter_card: "summary",
+    twitter_card: "summary_large_image",
     canonical_url: `${SITE_URL}${document.url}`,
     content_type: "privacy_policy",
     ...baseSeo(),
@@ -347,7 +314,6 @@ export function openhireSeo(about: AboutData): SeoData {
     title: `${title} - Connecting Talent with Opportunity`,
     description,
     keywords: keywords.join(", "),
-    og_image: "",
     og_type: "website",
     twitter_card: "summary_large_image",
     canonical_url: `${SITE_URL}/openhire`,

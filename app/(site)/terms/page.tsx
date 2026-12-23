@@ -21,7 +21,7 @@ const SLUG = "terms-and-conditions";
 export async function generateMetadata(): Promise<Metadata> {
   const [about, document] = await Promise.all([getAboutData(), getLegalDocument(SLUG)]);
   if (!about || !document) return {};
-  return buildMetadata(legalDocumentSeo(about, document), about);
+  return buildMetadata(legalDocumentSeo(document), about);
 }
 
 export default async function TermsPage() {

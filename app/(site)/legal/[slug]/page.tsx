@@ -22,7 +22,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const [about, document] = await Promise.all([getAboutData(), getLegalDocument(slug)]);
   if (!about || !document) return {};
-  return buildMetadata(legalDocumentSeo(about, document), about);
+  return buildMetadata(legalDocumentSeo(document), about);
 }
 
 export default async function LegalSlugPage({

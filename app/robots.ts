@@ -11,8 +11,8 @@ import { SITE_URL } from "@/lib/seo/config";
  *   logged as "Not found".
  * - The CV routes redirect to externally hosted files, logged as "Page with
  *   redirect".
- * - `/static/` is deliberately **not** listed: the default share image lives there,
- * and a crawler that cannot fetch it shows a link preview with no picture.
+ * - `/static/` is deliberately **not** listed: it serves public image files, and
+ *   a crawler refused one shows the picture as missing.
  *
  * The sign-in paths are deliberately **not** listed. Blocking them stops the
  * crawl, which also stops Google seeing a `noindex`, so they linger in the

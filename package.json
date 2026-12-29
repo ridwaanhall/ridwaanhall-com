@@ -11,8 +11,8 @@
     "test:watch": "node --import tsx --import ./tests/setup.ts --test --watch \"lib/**/*.test.ts\""
   },
   "dependencies": {
-    "@fontsource/funnel-display": "^5.3.1",
-    "@fontsource/geist": "^5.3.1",
+    "@fontsource/funnel-display": "^6.0.0",
+    "@fontsource/geist": "^6.0.0",
     "@react-pdf/renderer": "^4.9.2",
     "@tiptap/extension-table": "3.35.3",
     "@tiptap/pm": "3.35.3",

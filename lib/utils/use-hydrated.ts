@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /** Never changes after hydration, so there is nothing to subscribe to. */
-const subscribeNever = () => () => {};
+export const subscribeNever = () => () => {};
 
 /**
  * `true` once the component has hydrated.

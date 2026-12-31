@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { CopyButton } from "@/components/foothill/controls";
 import { EmailOff } from "@/components/foothill/email-off";
-import { FooterTwin, GiantWord, LlmsLink } from "@/components/foothill/footer-parts";
+import { FooterTwin, GiantWord, LlmsLink, LocalYear } from "@/components/foothill/footer-parts";
 import { Icon, type IconName } from "@/components/foothill/icons";
 import { Roll } from "@/components/foothill/roll";
 import { Button, Facts } from "@/components/foothill/ui";
@@ -11,8 +11,9 @@ import type { AboutData } from "@/lib/data/about";
 import { GUESTBOOK_ENABLED } from "@/lib/nav";
 import { basedIn, hasOpenhire, socialLinks } from "@/lib/site/display";
 
-// The year the build ran, not the year the page is read in: reading the clock
-// inside a prerendered tree would make every page dynamic.
+// The year the build ran, which is only what the prerendered HTML carries until
+// hydration swaps in the visitor's own: reading the clock inside a prerendered
+// tree would make every page dynamic.
 const YEAR = Number(process.env.NEXT_PUBLIC_BUILD_YEAR) || 2026;
 
 const SOCIAL_ICON: Record<string, IconName> = {
@@ -149,7 +150,7 @@ export function Footer({
         </div>
         <div className="base">
           <span>
-            © {YEAR} {about.name}. Built in {where}, Indonesia.
+            © <LocalYear fallback={YEAR} /> {about.name}. Built in {where}, Indonesia.
           </span>
           {/* It reads the pathname, which suspends while a route whose params
               were not listed in advance is prerendered. */}

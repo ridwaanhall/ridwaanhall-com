@@ -15,6 +15,10 @@ updates:
       # Keep in step with the Node runtime major, bumped by hand.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # v6 ships woff2 only, which next/og cannot read; lib/og/card.tsx needs
+      # the woff files, and the build fails without them.
+      - dependency-name: "@fontsource/*"
+        update-types: ["version-update:semver-major"]
     groups:
       framework:
         patterns: [next, react, react-dom, eslint-config-next]

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 import { Icon } from "@/components/foothill/icons";
 import { openMarkdown } from "@/components/foothill/markdown";
@@ -9,6 +9,18 @@ import { Roll } from "@/components/foothill/roll";
 import { gsapIfLoaded, MOTION_OK } from "@/lib/motion/gsap";
 import { useGsapEffect } from "@/lib/motion/use-gsap";
 import { hasTwin, twinOf } from "@/lib/site/twins";
+import { subscribeNever } from "@/lib/utils/use-hydrated";
+
+const visitorYear = () => new Date().getFullYear();
+
+/**
+ * The year where the visitor is, by their own clock and timezone: at New Year
+ * Jakarta reads 2027 while New York still reads 2026. The server's HTML carries
+ * `fallback`, the build year, so the page stays prerendered.
+ */
+export function LocalYear({ fallback }: { fallback: number }) {
+  return useSyncExternalStore(subscribeNever, visitorYear, () => fallback);
+}
 
 /**
  * The username, set as large as the page is wide and cropped at the foot,

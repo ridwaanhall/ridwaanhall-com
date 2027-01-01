@@ -262,11 +262,12 @@ const nextConfig: NextConfig = {
     ];
   },
 
-  // Inlined as a string literal at build time. The copyright line wants the
-  // current year, but *any* clock read inside a prerendered tree is rejected
-  // under Cache Components -- including at module scope in a "use client"
-  // file, which the server still evaluates while prerendering. Computing it
-  // here, in config, happens before prerendering starts.
+  // Inlined as a string literal at build time. The copyright line's prerendered
+  // HTML needs a year before the visitor's browser supplies its own, but *any*
+  // clock read inside a prerendered tree is rejected under Cache Components --
+  // including at module scope in a "use client" file, which the server still
+  // evaluates while prerendering. Computing it here, in config, happens before
+  // prerendering starts.
   env: {
     NEXT_PUBLIC_BUILD_YEAR: String(new Date().getFullYear()),
     // Used as `dateModified` on the pages that track no real modification date

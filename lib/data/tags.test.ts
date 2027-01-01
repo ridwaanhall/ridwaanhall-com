@@ -129,8 +129,8 @@ describe("MODEL_TAGS", () => {
 });
 
 /**
- * Every `"use cache"` function in `lib/data/`, with the tables it names and the
- * tags it carries.
+ * Every `"use cache"` function in `lib/data/` (remote ones included), with the
+ * tables it names and the tags it carries.
  *
  * A text scan rather than a parser, and it can afford to be: a read path here
  * is one `export async function`, its tags are the `cacheTag(...)` calls in its
@@ -152,7 +152,8 @@ function cachedReadPaths(): Map<string, { tables: Set<string>; tags: string[] }>
     const body = readFileSync(dir + file, "utf8");
     for (const chunk of body.split(/\nexport /)) {
       const name = /^async function (\w+)/.exec(chunk)?.[1];
-      if (!name || !chunk.includes('"use cache"')) continue;
+      // Any variant counts: `"use cache: remote"` is a cached read path too.
+      if (!name || !/"use cache(?::\s*\w+)?"/.test(chunk)) continue;
 
       // A call can carry more than one -- `cacheTag(TAGS.profile, TAGS.skill)`.
       // Reading only the first argument is how this check came to report two

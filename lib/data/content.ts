@@ -182,7 +182,8 @@ export type Project = ImageCompat & {
  * what "newest first" means for rows that claim the same instant.
  */
 export async function getBlogs(): Promise<BlogPost[]> {
-  "use cache";
+  // Remote rather than the default in-memory store: see `getProjects`.
+  "use cache: remote";
   // The profile too: a byline that shares the profile's photo follows its
   // choice between the photo and the avatar.
   cacheTag(TAGS.blog, TAGS.profile);
@@ -305,7 +306,15 @@ export async function getProjectStatuses(): Promise<ProjectStatusOption[]> {
 }
 
 export async function getProjects(): Promise<Project[]> {
-  "use cache";
+  /*
+   * Remote, not the default in-memory store. On Vercel every function instance
+   * starts with an empty memory cache, so each cold instance read the whole
+   * portfolio again -- five tables, a few hundred KB a read -- and those reads
+   * were most of the Supabase organization's monthly egress allowance.
+   * `use cache: remote` keeps one entry shared by every instance, so the
+   * database is read once per tag expiry. Tags and lifetime are unchanged.
+   */
+  "use cache: remote";
   // `skill` is a real dependency: each project dict embeds whole tech-stack
   // records, so renaming a Skill changes this payload.
   cacheTag(TAGS.project, TAGS.skill);
